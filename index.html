@@ -88,18 +88,52 @@ button { cursor: pointer; }
 #bubble { touch-action: pan-y; }
 
 #game { position: relative; }
-#question { padding: 0 52px; }
+#question { padding: 0 clamp(56px, 10vmin, 92px); }
 #voice { position: absolute; z-index: 2; left: max(12px, env(safe-area-inset-left)); top: max(10px, env(safe-area-inset-top)); }
 
 /* ---- はじめる画面 ---- */
 #start {
   position: fixed; inset: 0; z-index: 10; background: var(--paper); display: flex; flex-direction: column;
-  align-items: center; justify-content: center; gap: 4vmin; padding: 20px; text-align: center; touch-action: none;
+  align-items: center; justify-content: center; gap: 2.6vmin; padding: max(16px, env(safe-area-inset-top)) 20px max(16px, env(safe-area-inset-bottom)); text-align: center; touch-action: none;
 }
 #start h1 { margin: 0; font: 400 clamp(2.6rem, 12vmin, 6.5rem)/1.2 var(--display); color: var(--red); }
-#start .art { width: min(44vmin, 360px); height: min(44vmin, 360px); }
+#start > * { flex: none; }
+#start .art { flex: 0 1 min(52vmin, 440px); min-height: 0; width: min(52vmin, 440px); }
+#ready:empty { display: none; }
 #start .big { font-size: clamp(1.7rem, 6vmin, 3rem); padding: .75em 1.8em; }
 #start p { margin: 0; font-size: .85rem; }
+
+/* ---- おやくそくの時間 ---- */
+#limit { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 16px; font-size: clamp(1.1rem, 3.4vmin, 1.6rem); }
+#limit .stepper output { min-width: 3.6em; font-size: clamp(1.6rem, 5vmin, 2.4rem); }
+#limit .round { width: 56px; height: 56px; }
+#clock {
+  --c: clamp(52px, 9vmin, 80px);
+  position: fixed; z-index: 6; right: max(12px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top));
+  width: var(--c); height: var(--c); padding: 0; border: 0; border-radius: 50%; background: none; touch-action: none;
+}
+#clock svg { display: block; width: 100%; height: 100%; }
+#clock.ring svg { animation: ring .12s 10 alternate; }
+@keyframes ring { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
+#clockSays {
+  position: fixed; z-index: 6; right: max(12px, env(safe-area-inset-right)); top: calc(max(10px, env(safe-area-inset-top)) + clamp(52px, 9vmin, 80px) + 16px);
+  max-width: calc(100vw - 24px); padding: .55em .9em; background: #fff; border: 5px solid var(--ink); border-radius: 24px; text-align: center; pointer-events: none;
+  font: 400 clamp(1.1rem, 3.6vmin, 1.9rem)/1.4 var(--display); animation: pop .3s cubic-bezier(.3, 1.5, .5, 1); transform-origin: 92% 0;
+}
+#clockSays::before { content: ""; position: absolute; right: calc(clamp(52px, 9vmin, 80px) / 2 - 17px); top: -17px; width: 22px; height: 22px; background: #fff; border: solid var(--ink); border-width: 5px 0 0 5px; transform: rotate(45deg); }
+#clockSays b { display: block; font-weight: 400; font-size: 1.55em; color: var(--red); white-space: nowrap; }
+#end {
+  position: fixed; inset: 0; z-index: 8; background: var(--yellow); display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  text-align: center; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+#endSay { border: 0; background: none; padding: 16px 20px 0; min-height: 0; flex: 1; display: flex; flex-direction: column; align-items: center; width: 100%; }
+#endText { background: #fff; border: 6px solid var(--ink); border-radius: 34px; padding: .7em 1.1em; font: 400 clamp(1.4rem, 5.4vmin, 3rem)/1.5 var(--display); }
+#endText b { font-weight: 400; color: var(--red); }
+#endText { margin-block: auto; word-break: keep-all; text-wrap: balance; }
+#sister2 { display: block; flex: 0 1 auto; min-height: 0; height: 50dvh; max-width: 90vw; margin-top: 2vmin; }
+#back { margin: 0; width: 100%; background: #fff; border: 0; border-top: 6px solid var(--ink); padding: 16px 16px max(16px, env(safe-area-inset-bottom)); position: relative; -webkit-user-select: none; }
+#back::before { content: ""; position: absolute; left: 0; bottom: 0; height: 8px; width: 0; background: var(--red); }
+#back.hold::before { width: 100%; transition: width 1.5s linear; }
 
 /* ---- あたり画面 ---- */
 #win { position: fixed; inset: 0; z-index: 5; overflow: hidden; background: var(--pink); display: flex; flex-direction: column; align-items: center; }
@@ -143,13 +177,13 @@ button { cursor: pointer; }
 }
 #sister { position: absolute; left: calc(6px + env(safe-area-inset-left)); bottom: 0; width: var(--g); overflow: visible; animation: hello .5s .25s cubic-bezier(.3, 1.4, .5, 1) backwards; }
 @keyframes hello { from { transform: translateY(100%); } }
-#sister .lid { animation: blink 4s infinite; transform-box: fill-box; transform-origin: 50% 50%; }
+.lid { animation: blink 4s infinite; transform-box: fill-box; transform-origin: 50% 50%; }
 @keyframes blink { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(.1); } }
-#sister .talk { opacity: 0; transform-box: fill-box; transform-origin: 50% 0; }
-#sister .wave { transform-box: fill-box; transform-origin: 20% 90%; animation: wave 1s ease-in-out infinite alternate; }
+.talk { opacity: 0; transform-box: fill-box; transform-origin: 50% 0; }
+.wave { transform-box: fill-box; transform-origin: 20% 90%; animation: wave 1s ease-in-out infinite alternate; }
 @keyframes wave { from { transform: rotate(-5deg); } to { transform: rotate(7deg); } }
-.talking #sister .talk { opacity: 1; animation: talk .26s ease-in-out infinite alternate; }
-.talking #sister .smile { opacity: 0; }
+.talking .talk { opacity: 1; animation: talk .26s ease-in-out infinite alternate; }
+.talking .smile { opacity: 0; }
 @keyframes talk { from { transform: scaleY(.35); } }
 #bubble {
   flex: 1; min-width: 0; display: block; position: relative; background: #fff; border: 5px solid var(--ink); border-radius: 26px;
@@ -170,6 +204,7 @@ button { cursor: pointer; }
 }
 .big:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
 @media (max-height: 480px) {
+  #start .big { font-size: 1.5rem; padding: .6em 1.6em; margin: 0; } #start h1 { font-size: 2rem; } #limit .round { width: 48px; height: 48px; }
   #win h1 { font-size: 2.8rem; position: absolute; left: 24px; top: 12px; }
   #guide { --g: 118px; padding-block: 6px; } .big { padding-block: 11px; margin-top: 0; }
 }
@@ -209,7 +244,7 @@ dialog > .row { border-top: 0; font-size: 1.15rem; }
 .check input { width: 22px; height: 22px; vertical-align: -5px; margin-right: 8px; accent-color: var(--red); }
 
 @media (prefers-reduced-motion: reduce) {
-  #win .swirl, #win .candy, #lolly > svg, #heroArt, #lolly, #win h1, #next, .tile .art, #sister, #sister * { animation: none; }
+  #win .swirl, #win .candy, #lolly > svg, #heroArt, #lolly, #win h1, #next, .tile .art, #sister, #sister *, #clock svg, #clockSays { animation: none; }
   #win .candy { display: none; }
 }
 </style>
@@ -219,13 +254,21 @@ dialog > .row { border-top: 0; font-size: 1.15rem; }
 <section id="start" aria-labelledby="startTitle">
   <h1 id="startTitle">どれかな？</h1>
   <div class="art" id="startArt"></div>
+  <div id="limit">
+    <span>おやくそくの じかん</span>
+    <div class="stepper" role="group" aria-label="おやくそくの じかん">
+      <button class="round" id="less" aria-label="1分へらす">−</button>
+      <output id="minutes"></output>
+      <button class="round" id="more" aria-label="1分ふやす">＋</button>
+    </div>
+  </div>
   <button class="big" id="begin">はじめる</button>
   <p id="ready" role="status"></p>
   <p>音声: VOICEVOX:ずんだもん / VOICEVOX:東北ずん子</p>
 </section>
 
 <main id="game" inert>
-  <button class="round" id="voice" aria-label="音声の設定"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.500V5.500L7.500 9.500z" fill="currentColor"/><path class="wave"/></svg></button>
+  <button class="round" id="voice" aria-label="音声の設定"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.500V5.500L7.500 9.500z" fill="currentColor"/><path class="waves"/></svg></button>
   <h1 id="question" aria-live="polite"></h1>
   <div id="stage"><div id="grid"></div></div>
   <div class="bar">
@@ -242,6 +285,16 @@ dialog > .row { border-top: 0; font-size: 1.15rem; }
     </div>
   </div>
 </main>
+
+<button id="clock" aria-label="のこりの じかん" hidden><svg viewBox="0 0 100 100" aria-hidden="true" fill="none" stroke="#3a2148" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M27 84l-9 11M73 84l9 11"/><path d="M10 30A17 17 0 0 1 35 12zM90 30A17 17 0 0 0 65 12z" fill="#e8153f"/>
+  <circle cx="50" cy="54" r="38" fill="#fff"/><path d="M50 32v22l15 10"/></svg></button>
+<div id="clockSays" role="status" hidden></div>
+
+<section id="end" hidden>
+  <button id="endSay"><span id="endText"><b>おやくそくの じかんだよ！</b><br>たのしかったね！ また あそぼうね！</span></button>
+  <button id="back">はじめにもどる（長押し）</button>
+</section>
 
 <section id="win" hidden aria-labelledby="winTitle">
   <h1 id="winTitle">あたり！</h1>
@@ -309,6 +362,7 @@ dialog > .row { border-top: 0; font-size: 1.15rem; }
     <label class="row">はずれ「それは〇〇だよ」<input type="checkbox" role="switch" data-set="wrong"></label>
     <label class="row">あたり「あたり！〇〇！」<input type="checkbox" role="switch" data-set="right"></label>
     <label class="row">拍手<input type="checkbox" role="switch" data-set="clap"></label>
+    <label class="row">時計「あと〇分〇秒だよ」<input type="checkbox" role="switch" data-set="time"></label>
     <label class="row">お姉さんの説明を自動で読む<input type="checkbox" role="switch" data-set="auto"></label>
   </fieldset>
   <p class="credit">音声: VOICEVOX:ずんだもん / VOICEVOX:東北ずん子</p>
@@ -480,14 +534,16 @@ function next() {
   // あたった直後に、もう片方の手などで画面がすぐ消えてしまうのを防ぐ
   if ($("win").hidden || performance.now() - wonAt < 700) return;
   hush();
-  $("win").hidden = true; $("game").inert = false; newRound();
+  $("win").hidden = true;
+  if (timeUp) { finish(); return; } // おやくそくの時間がすぎていたら、おしまい
+  $("game").inert = false; newRound();
 }
 
 /* ========== 音声 ==========
    「〇〇はどれかな？」のあと、しばらく答えが出ないと、ヒントを1つずつしゃべる。
    VOICES[名前] = [問いかけ, ヒント1, ヒント2, ヒント3, あたり, はずれ, 説明] */
 const SPEAKER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500V5.500L7.500 9.500z" fill="currentColor"/><path d="M15.500 9a4 4 0 0 1 0 6M18.500 6a8 8 0 0 1 0 12"/></svg>';
-const cfg = { voice: pref.get("voice") !== "0", ask: true, hint: true, wait: 10, wrong: true, right: true, clap: true, auto: false };
+const cfg = { voice: pref.get("voice") !== "0", ask: true, hint: true, wait: 10, wrong: true, right: true, clap: true, time: true, auto: false };
 try { Object.assign(cfg, JSON.parse(pref.get("sound") || "{}")); } catch {}
 const player = new Audio(), clapper = new Audio(), clips = new Map();
 let started = false, turn = 0, hintTimer = 0, cut = null, line = null, wrongId = null;
@@ -593,11 +649,79 @@ const tapGuide = () => { if (performance.now() - wonAt >= 700) explain(); };
 $("guide").addEventListener("pointerdown", e => { if (e.button === 0) tapGuide(); });
 $("guide").onclick = e => { if (e.detail === 0) tapGuide(); };
 
+/* ========== おやくそくの時間 ==========
+   はじめる画面で決めた時間がすぎたら「最後の問題だよ」と知らせ、その問題が終わったら、おしまいにする。 */
+const CLOCK = window.VOICE_PACK && VOICE_PACK.clock;
+let minutes = 10, deadline = 0, timeUp = false, saysTimer = 0, clockTurn = 0, clockBusy = false; // ひらくたびに 10分から はじまる
+function setMinutes(d) {
+  minutes = Math.max(1, Math.min(60, minutes + d));
+  $("minutes").textContent = minutes + "ふん"; $("less").disabled = minutes <= 1; $("more").disabled = minutes >= 60;
+}
+$("less").onclick = () => setMinutes(-1);
+$("more").onclick = () => setMinutes(1);
+setMinutes(0);
+// 音声をつづけてしゃべる。とちゅうで止められたら false
+async function speakAll(list) {
+  for (const w of list) if (!await speak(w)) return false;
+  return true;
+}
+async function clockSay(html, voices) {
+  if (clockBusy) return;
+  const me = ++clockTurn;
+  clockBusy = true; clearTimeout(saysTimer); clearTimeout(hintTimer);
+  $("clockSays").innerHTML = html; $("clockSays").hidden = false;
+  let done = true;
+  if (!silent() && cfg.time && voices) done = await speakAll(voices.map(file => ({ file })));
+  if (me !== clockTurn) return;
+  clockBusy = false;
+  saysTimer = setTimeout(() => { $("clockSays").hidden = true; }, done ? 2500 : 1200);
+  if (done) pump(1500); // 問いかけやヒントの続きにもどる
+}
+function tellTime() {
+  const left = Math.ceil((deadline - Date.now()) / 1000);
+  if (timeUp || left <= 0) return lastCall();
+  const m = Math.floor(left / 60), s = left % 60;
+  clockSay(`おやくそくの じかんまで あと<b>${m ? m + "ふん" : ""}${m && s ? " " : ""}${s ? s + "びょう" : ""}</b>`,
+    CLOCK && [CLOCK.pre, ...(m ? [s ? CLOCK.min[m] : CLOCK.minEnd[m]] : []), ...(s ? [CLOCK.sec[s]] : [])]);
+}
+function lastCall() { clockSay("<b>おやくそくの じかんだよ</b>これで さいごの もんだいだよ！", CLOCK && [CLOCK.last]); }
+setInterval(() => {
+  if (!started || timeUp || Date.now() < deadline) return;
+  timeUp = true;
+  $("clock").classList.add("ring");
+  if (!locked) { clockBusy = false; lastCall(); } // あたり画面のときは、そのまま「つぎへ」で終わる
+}, 250);
+$("clock").addEventListener("pointerdown", e => { if (e.button === 0) tellTime(); });
+$("clock").onclick = e => { if (e.detail === 0) tellTime(); };
+function finish() {
+  $("clock").hidden = $("clockSays").hidden = true; $("game").inert = true; $("end").hidden = false;
+  sayEnd();
+}
+async function sayEnd() {
+  if (silent() || !CLOCK || $("end").classList.contains("talking")) return;
+  const done = speak({ file: CLOCK.end });
+  $("end").classList.add("talking");
+  await done;
+  $("end").classList.remove("talking");
+}
+$("endSay").onclick = sayEnd;
+// お姉さんの絵は、説明のときと同じものを使う
+const sister2 = $("sister").cloneNode(true);
+sister2.id = "sister2"; sister2.setAttribute("preserveAspectRatio", "xMidYMax meet"); $("endSay").append(sister2);
+// 子どもがすぐ始めなおさないように、もどるときは長押し
+let holdTimer = 0;
+const release = () => { clearTimeout(holdTimer); $("back").classList.remove("hold"); };
+function backToStart() { release(); hush(); started = false; $("end").hidden = true; $("start").hidden = false; }
+$("back").addEventListener("pointerdown", () => { release(); $("back").classList.add("hold"); holdTimer = setTimeout(backToStart, 1500); });
+for (const t of ["pointerup", "pointercancel", "pointerleave"]) $("back").addEventListener(t, release);
+$("back").oncontextmenu = e => e.preventDefault();
+$("back").onclick = e => { if (e.detail === 0) backToStart(); };
+
 /* ---- 音声の設定 ---- */
 function drawSound() {
   for (const el of document.querySelectorAll("[data-set]")) el.type === "checkbox" ? el.checked = cfg[el.dataset.set] : el.value = cfg[el.dataset.set];
   $("soundParts").disabled = !cfg.voice;
-  $("voice").querySelector(".wave").setAttribute("d", cfg.voice ? "M15.500 9a4 4 0 0 1 0 6M18.500 6a8 8 0 0 1 0 12" : "M16 9.500l5 5M21 9.500l-5 5");
+  $("voice").querySelector(".waves").setAttribute("d", cfg.voice ? "M15.500 9a4 4 0 0 1 0 6M18.500 6a8 8 0 0 1 0 12" : "M16 9.500l5 5M21 9.500l-5 5");
 }
 $("sound").onchange = e => {
   const el = e.target;
@@ -616,6 +740,7 @@ $("begin").onclick = () => {
   const unlock = a => { a.src = quiet; return a.play().catch(() => {}); };
   const ready = Promise.race([Promise.all([unlock(player), unlock(clapper)]), new Promise(r => setTimeout(r, 1500))]);
   $("start").hidden = true; $("game").inert = false;
+  deadline = Date.now() + minutes * 60000; timeUp = false; $("clock").hidden = false; $("clock").classList.remove("ring");
   newRound();
   ready.then(() => { started = true; ask(); });
 };
@@ -644,6 +769,7 @@ const still = e => { if (e.cancelable) e.preventDefault(); };
 $("game").addEventListener("touchstart", e => { if (!e.target.closest(".bar button, #voice")) still(e); }, { passive: false });
 $("game").addEventListener("touchmove", still, { passive: false });
 $("win").addEventListener("touchmove", e => { if (!e.target.closest("#bubble")) still(e); }, { passive: false });
+for (const id of ["clock", "end"]) $(id).addEventListener("touchmove", still, { passive: false });
 document.addEventListener("gesturestart", still);
 new ResizeObserver(layout).observe($("stage"));
 
