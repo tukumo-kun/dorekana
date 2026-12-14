@@ -85,7 +85,7 @@ button { cursor: pointer; }
 
 /* 指がすべっても、スクロールや拡大にならないようにする */
 #game, #win { touch-action: none; }
-#winProfile { touch-action: pan-y; }
+#bubble { touch-action: pan-y; }
 
 #game { position: relative; }
 #question { padding: 0 52px; }
@@ -102,7 +102,7 @@ button { cursor: pointer; }
 #start p { margin: 0; font-size: .85rem; }
 
 /* ---- あたり画面 ---- */
-#win { position: fixed; inset: 0; overflow: hidden; background: var(--pink); display: flex; flex-direction: column; align-items: center; }
+#win { position: fixed; inset: 0; z-index: 5; overflow: hidden; background: var(--pink); display: flex; flex-direction: column; align-items: center; }
 #win .swirl { position: absolute; left: 50%; top: 45%; width: 240vmax; height: 240vmax; margin: -120vmax; animation: spin 50s linear infinite; }
 #win .candy { position: absolute; width: var(--s); height: var(--s); left: var(--x); top: -18%; animation: fall var(--d) linear var(--w) infinite; }
 @keyframes spin { to { transform: rotate(1turn); } }
@@ -125,7 +125,7 @@ button { cursor: pointer; }
   --d: clamp(112px, 24vmin, 210px);
   position: absolute; z-index: 3; right: max(3vw, env(safe-area-inset-right)); top: calc(50% - var(--d) / 2);
   width: var(--d); height: var(--d); padding: 0; border: 6px solid var(--ink); border-radius: 50%;
-  background: var(--sky); box-shadow: 0 8px 0 var(--ink);
+  background: var(--red); box-shadow: 0 8px 0 var(--ink), 0 4px 0 11px #fff;
   animation: nextIn .4s .5s cubic-bezier(.3, 1.6, .5, 1) backwards, nudge 1.3s 1.2s ease-in-out infinite;
 }
 #next svg { display: block; width: 72%; margin: auto; }
@@ -133,13 +133,37 @@ button { cursor: pointer; }
 @keyframes nextIn { from { transform: scale(0); } }
 @keyframes nudge { 50% { transform: translateX(10px) scale(1.06); } }
 @media (orientation: portrait) { #next { top: auto; bottom: 22px; } }
-#label {
-  position: relative; z-index: 2; width: 100%; background: var(--yellow); border-top: 6px solid var(--ink);
-  padding: 14px 20px max(16px, env(safe-area-inset-bottom)); text-align: center;
-  display: flex; flex-direction: column; align-items: center; gap: 6px; max-height: 46dvh;
+/* 説明のお姉さん。お姉さんか、ふきだしをさわると読み上げる */
+#label { position: relative; z-index: 2; width: 100%; background: var(--yellow); border-top: 6px solid var(--ink); }
+#guide {
+  --g: clamp(118px, 27vmin, 250px);
+  display: flex; align-items: center; width: 100%; max-width: 1100px; margin: 0 auto; min-height: calc(var(--g) * .74);
+  border: 0; background: none; text-align: left; position: relative; user-select: none; -webkit-user-select: none;
+  padding: 14px max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) calc(var(--g) + 30px + env(safe-area-inset-left));
 }
-#winName { margin: 0; font: 400 clamp(1.7rem, 7vmin, 3.2rem)/1.25 var(--display); color: var(--red); overflow-wrap: anywhere; }
-#winProfile { margin: 0; max-width: 34em; font-size: clamp(1rem, 2.9vmin, 1.4rem); line-height: 1.6; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; white-space: pre-line; overflow: auto; }
+#sister { position: absolute; left: calc(6px + env(safe-area-inset-left)); bottom: 0; width: var(--g); overflow: visible; animation: hello .5s .25s cubic-bezier(.3, 1.4, .5, 1) backwards; }
+@keyframes hello { from { transform: translateY(100%); } }
+#sister .lid { animation: blink 4s infinite; transform-box: fill-box; transform-origin: 50% 50%; }
+@keyframes blink { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(.1); } }
+#sister .talk { opacity: 0; transform-box: fill-box; transform-origin: 50% 0; }
+#sister .wave { transform-box: fill-box; transform-origin: 20% 90%; animation: wave 1s ease-in-out infinite alternate; }
+@keyframes wave { from { transform: rotate(-5deg); } to { transform: rotate(7deg); } }
+.talking #sister .talk { opacity: 1; animation: talk .26s ease-in-out infinite alternate; }
+.talking #sister .smile { opacity: 0; }
+@keyframes talk { from { transform: scaleY(.35); } }
+#bubble {
+  flex: 1; min-width: 0; display: block; position: relative; background: #fff; border: 5px solid var(--ink); border-radius: 26px;
+  padding: clamp(8px, 1.8vmin, 18px) clamp(14px, 2.6vmin, 26px);
+}
+#bubble::before { content: ""; position: absolute; left: -19px; top: 50%; width: 24px; height: 24px; margin-top: -12px; background: #fff; border: solid var(--ink); border-width: 0 0 5px 5px; transform: rotate(45deg); }
+.talking #bubble { background: #fffbe8; } .talking #bubble::before { background: #fffbe8; }
+#winName { display: flex; align-items: center; gap: .35em; font: 400 clamp(1.5rem, 6vmin, 3rem)/1.25 var(--display); color: var(--red); overflow-wrap: anywhere; }
+#winName svg { width: .95em; height: .95em; flex: none; color: var(--ink); }
+#winProfile { display: block; max-height: 24dvh; overflow: auto; margin-top: .15em; font-size: clamp(1.05rem, 3.5vmin, 1.75rem); line-height: 1.5; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; white-space: pre-line; }
+@media (orientation: portrait) and (max-width: 600px) {
+  #guide { padding-left: calc(var(--g) * .88 + 14px); padding-right: 10px; } #sister { left: -8px; }
+  #bubble { padding-inline: 12px; }
+}
 .big {
   margin-top: 6px; flex: none; border: 4px solid var(--ink); border-radius: 99px; background: var(--red); color: #fff;
   font: 400 1.35rem/1 var(--display); padding: 15px 38px; box-shadow: 0 5px 0 var(--ink);
@@ -147,7 +171,7 @@ button { cursor: pointer; }
 .big:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
 @media (max-height: 480px) {
   #win h1 { font-size: 2.8rem; position: absolute; left: 24px; top: 12px; }
-  #label { padding-block: 8px; } .big { padding-block: 11px; margin-top: 0; }
+  #guide { --g: 118px; padding-block: 6px; } .big { padding-block: 11px; margin-top: 0; }
 }
 
 /* ---- どうぶつの追加 ---- */
@@ -170,10 +194,22 @@ form input[type=file] { display: block; margin-top: 6px; max-width: 100%; }
 #list li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 2px solid #eee3f2; }
 #list img { width: 56px; height: 56px; object-fit: contain; flex: none; }
 #list span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 56px; border-top: 2px solid #eee3f2; }
+dialog > .row { border-top: 0; font-size: 1.15rem; }
+.row input {
+  appearance: none; -webkit-appearance: none; flex: none; width: 62px; height: 36px; margin: 0; border: 3px solid var(--ink); border-radius: 99px;
+  background: #ddd3e0; position: relative; cursor: pointer; transition: background .15s;
+}
+.row input::after { content: ""; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; border: 3px solid var(--ink); transition: transform .15s; }
+.row input:checked { background: var(--red); } .row input:checked::after { transform: translateX(26px); }
+.row select { font: inherit; color: inherit; padding: 8px 12px; border: 3px solid var(--ink); border-radius: 12px; background: #fff; }
+#soundParts:disabled { opacity: .4; }
+#soundParts { border: 0; margin: 0; padding: 0; min-width: 0; }
+#sound .credit { margin: 14px 0 0; font-size: .85rem; }
 .check input { width: 22px; height: 22px; vertical-align: -5px; margin-right: 8px; accent-color: var(--red); }
 
 @media (prefers-reduced-motion: reduce) {
-  #win .swirl, #win .candy, #lolly > svg, #heroArt, #lolly, #win h1, #next, .tile .art { animation: none; }
+  #win .swirl, #win .candy, #lolly > svg, #heroArt, #lolly, #win h1, #next, .tile .art, #sister, #sister * { animation: none; }
   #win .candy { display: none; }
 }
 </style>
@@ -185,11 +221,11 @@ form input[type=file] { display: block; margin-top: 6px; max-width: 100%; }
   <div class="art" id="startArt"></div>
   <button class="big" id="begin">はじめる</button>
   <p id="ready" role="status"></p>
-  <p>音声: VOICEVOX:ずんだもん</p>
+  <p>音声: VOICEVOX:ずんだもん / VOICEVOX:九州そら</p>
 </section>
 
 <main id="game" inert>
-  <button class="round" id="voice"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.500V5.500L7.500 9.500z" fill="currentColor"/><path class="wave"/></svg></button>
+  <button class="round" id="voice" aria-label="音声の設定"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.500V5.500L7.500 9.500z" fill="currentColor"/><path class="wave"/></svg></button>
   <h1 id="question" aria-live="polite"></h1>
   <div id="stage"><div id="grid"></div></div>
   <div class="bar">
@@ -213,8 +249,31 @@ form input[type=file] { display: block; margin-top: 6px; max-width: 100%; }
     <button id="next" aria-label="つぎへ"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M18 50h54M50 24l28 26-28 26" fill="none" stroke="#3a2148" stroke-width="25" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 50h54M50 24l28 26-28 26" fill="none" stroke="#fff" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   </div>
   <div id="label">
-    <h2 id="winName"></h2>
-    <p id="winProfile"></p>
+    <button id="guide" aria-describedby="winProfile">
+      <svg id="sister" viewBox="0 0 220 216" aria-hidden="true" fill="none" stroke="#3a2148" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M136 74c32-8 48 18 38 42-5 13-3 24 8 32-24 8-42-8-42-32z" fill="#8a4b2a"/>
+        <path d="M28 216c0-38 24-58 72-58s72 20 72 58z" fill="#2fae6b"/>
+        <path d="M84 146h32v20c-6 11-26 11-32 0z" fill="#ffd9b8"/>
+        <path d="M100 178l-24-18-9 13 19 17zM100 178l24-18 9 13-19 17z" fill="#fff"/>
+        <path d="M100 178v38" stroke-width="5"/>
+        <path d="M46 216v-14M154 216v-14" stroke-width="5"/>
+        <path d="M50 84c-6 30-4 52 6 66 10 4 18-4 18-14zM150 84c6 30 4 46-6 58-10 4-18-2-18-12z" fill="#8a4b2a"/>
+        <path d="M52 94c0-34 20-52 48-52s48 18 48 52c0 36-20 60-48 60s-48-24-48-60z" fill="#ffe3c7"/>
+        <path d="M52 100c0-12 2-24 8-32h80c6 8 8 20 8 32-12-2-22-10-28-22-12 14-38 22-68 22z" fill="#8a4b2a"/>
+        <path d="M56 62c0-32 16-50 44-50s44 18 44 50z" fill="#f2c879"/>
+        <path d="M54 62c0-5 1-9 2-13 28 8 60 8 88 0 1 4 2 8 2 13z" fill="#e8153f" stroke-width="5"/>
+        <path d="M30 70c0-10 30-14 70-14s70 4 70 14-30 11-70 11-70-1-70-11z" fill="#f2c879"/>
+        <g fill="#fff" stroke="none"><ellipse cx="100" cy="36" rx="8" ry="6.500"/><circle cx="89" cy="29" r="3.600"/><circle cx="96" cy="23" r="3.800"/><circle cx="105" cy="23" r="3.800"/><circle cx="111" cy="29" r="3.600"/></g>
+        <g class="lid" stroke="none"><ellipse cx="80" cy="109" rx="6.500" ry="9" fill="#3a2148"/><ellipse cx="120" cy="109" rx="6.500" ry="9" fill="#3a2148"/><circle cx="82.500" cy="105" r="2.600" fill="#fff"/><circle cx="122.500" cy="105" r="2.600" fill="#fff"/></g>
+        <path d="M72 95c2-3 5-5 9-5M128 95c-2-3-5-5-9-5" stroke-width="4"/>
+        <g fill="#ff9aa8" stroke="none" opacity=".8"><ellipse cx="66" cy="125" rx="9" ry="6"/><ellipse cx="134" cy="125" rx="9" ry="6"/></g>
+        <path class="smile" d="M88 127c3 10 21 10 24 0z" fill="#e8153f" stroke-width="4.500"/>
+        <path class="talk" d="M87 126h26c0 18-26 18-26 0z" fill="#e8153f" stroke-width="4.500"/>
+        <g class="wave"><path d="M150 214c10-12 18-26 24-42l20 8c-6 18-14 30-24 42z" fill="#2fae6b"/>
+        <path d="M176 172c-6-14-2-26 6-30 2-10 10-8 10 0 4-8 12-4 10 4 6-4 12 2 8 9-5 10-8 17-14 25z" fill="#ffe3c7" stroke-width="5"/></g>
+      </svg>
+      <span id="bubble"><span id="winName"></span><span id="winProfile"></span></span>
+    </button>
   </div>
 </section>
 
@@ -235,6 +294,24 @@ form input[type=file] { display: block; margin-top: 6px; max-width: 100%; }
     <label class="check"><input type="checkbox" id="onlyMine">追加したどうぶつだけで遊ぶ</label>
     <ul id="list"></ul>
   </div>
+</dialog>
+
+<dialog id="sound" aria-labelledby="soundTitle">
+  <div class="head">
+    <h2 id="soundTitle">音声の設定</h2>
+    <button class="round" aria-label="とじる" onclick="this.closest('dialog').close()">×</button>
+  </div>
+  <label class="row">音を出す<input type="checkbox" role="switch" data-set="voice"></label>
+  <fieldset id="soundParts">
+    <label class="row">問いかけ「〇〇はどれかな？」<input type="checkbox" role="switch" data-set="ask"></label>
+    <label class="row">ヒント<input type="checkbox" role="switch" data-set="hint"></label>
+    <label class="row">ヒントを出すまでの時間<select data-set="wait"><option value="5">5秒</option><option value="10">10秒</option><option value="15">15秒</option><option value="20">20秒</option><option value="30">30秒</option></select></label>
+    <label class="row">はずれ「それは〇〇だよ」<input type="checkbox" role="switch" data-set="wrong"></label>
+    <label class="row">あたり「あたり！〇〇！」<input type="checkbox" role="switch" data-set="right"></label>
+    <label class="row">拍手<input type="checkbox" role="switch" data-set="clap"></label>
+    <label class="row">お姉さんの説明を自動で読む<input type="checkbox" role="switch" data-set="auto"></label>
+  </fieldset>
+  <p class="credit">音声: VOICEVOX:ずんだもん / VOICEVOX:九州そら</p>
 </dialog>
 
 <dialog id="howto" aria-labelledby="howTitle">
@@ -354,7 +431,7 @@ function newRound() {
     return t;
   }));
   layout();
-  if (started) ask();
+  ask();
 }
 // 人数と画面の形にあわせて、いちばん大きく見える並べ方をえらぶ
 function layout() {
@@ -376,12 +453,14 @@ function tap(c, tile) {
     [art, name].forEach(el => el.getAnimations().forEach(a => a.cancel()));
     art.animate([0, -9, 9, -8, 8, -5, 5, 0].map(x => ({ transform: `translateX(${x}%) rotate(${x / 2}deg)` })), { duration: 480 });
     name.animate([{ opacity: 0 }, { opacity: 1, offset: .06 }, { opacity: 1, offset: .88 }, { opacity: 0 }], { duration: 2200 });
+    sayWrong(c);
     return;
   }
   locked = true;
   hush();
   putArt($("heroArt"), c);
   $("winName").textContent = c.name;
+  $("winName").insertAdjacentHTML("beforeend", SPEAKER);
   $("winProfile").textContent = c.profile;
   $("winProfile").hidden = !c.profile;
   $("winProfile").scrollTop = 0;
@@ -389,6 +468,7 @@ function tap(c, tile) {
   $("win").hidden = false;
   wonAt = performance.now();
   $("next").focus({ preventScroll: true, focusVisible: false });
+  celebrate();
 }
 function setCount(d) {
   count = Math.max(MIN, Math.min(limit(), Math.min(count, limit()) + d));
@@ -399,14 +479,18 @@ $("plus").onclick = () => setCount(1);
 function next() {
   // あたった直後に、もう片方の手などで画面がすぐ消えてしまうのを防ぐ
   if ($("win").hidden || performance.now() - wonAt < 700) return;
+  hush();
   $("win").hidden = true; $("game").inert = false; newRound();
 }
 
 /* ========== 音声 ==========
-   「〇〇はどれかな？」のあと、10秒たつごとにヒントを1つずつしゃべる。 */
-const HINT_WAIT = 10000;
-const player = new Audio(), clips = new Map();
-let started = false, voiceOn = pref.get("voice") !== "0", turn = 0, hintTimer = 0;
+   「〇〇はどれかな？」のあと、しばらく答えが出ないと、ヒントを1つずつしゃべる。
+   VOICES[名前] = [問いかけ, ヒント1, ヒント2, ヒント3, あたり, はずれ, 説明] */
+const SPEAKER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500V5.500L7.500 9.500z" fill="currentColor"/><path d="M15.500 9a4 4 0 0 1 0 6M18.500 6a8 8 0 0 1 0 12"/></svg>';
+const cfg = { voice: pref.get("voice") !== "0", ask: true, hint: true, wait: 10, wrong: true, right: true, clap: true, auto: false };
+try { Object.assign(cfg, JSON.parse(pref.get("sound") || "{}")); } catch {}
+const player = new Audio(), clapper = new Audio(), clips = new Map();
+let started = false, turn = 0, hintTimer = 0, cut = null, line = null, wrongId = null;
 
 // まとめて保存した音声があればそれを使い、なければ1つずつ読みこむ
 let voicePack = (async () => {
@@ -427,47 +511,108 @@ function clip(file) { // 読みこんだ音声は使いまわす
   }
   return clips.get(file);
 }
-function hush() {
-  turn++; clearTimeout(hintTimer); player.pause();
+const silent = () => !cfg.voice || !started || document.hidden || !!document.querySelector("dialog[open]");
+// 音声ファイルの名前と、ファイルがないとき（自分で追加した動物）に端末の声で読む文
+const words = (c, k, text) => ({ file: c.art && window.VOICES && VOICES[c.name] ? VOICES[c.name][k] : null, text });
+
+function stopVoice() {
+  turn++; wrongId = null; player.onended = null; player.pause();
   if (window.speechSynthesis) speechSynthesis.cancel();
+  if (cut) { const f = cut; cut = null; f(false); }
 }
-// 問いかけ(0) → ヒント1〜3 → 最後にもう一度問いかけて、おわり
+// しゃべり終わると true、とちゅうで止められると false になる
+function speak({ file, text }) {
+  stopVoice();
+  const me = turn;
+  return new Promise(ok => {
+    cut = ok;
+    const end = () => { if (me === turn && cut === ok) { cut = null; ok(true); } };
+    if (!file) {
+      if (!window.speechSynthesis) return end();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "ja-JP"; u.onend = u.onerror = end;
+      setTimeout(end, 2500 + text.length * 260); // 終わりの合図が来ない端末もあるので
+      speechSynthesis.speak(u);
+      return;
+    }
+    clip(file).then(url => {
+      if (me !== turn) return;
+      player.onended = end; player.src = url;
+      return player.play();
+    }).catch(end);
+  });
+}
+function hush() { line = null; clearTimeout(hintTimer); clapper.pause(); stopVoice(); }
+
 function ask() {
   hush();
-  if (!voiceOn || locked || document.hidden || $("settings").open || $("howto").open) return;
-  const me = turn, files = window.VOICES && answer.art ? VOICES[answer.name] : null;
-  if (!files) { // 自分で追加した動物は、端末の読み上げ機能で問いかけだけ
-    if (window.speechSynthesis) {
-      const u = new SpeechSynthesisUtterance(answer.name + "は、どれかな？");
-      u.lang = "ja-JP"; speechSynthesis.speak(u);
-    }
-    return;
+  if (silent() || locked) return;
+  const q = words(answer, 0, answer.name + "は、どれかな？"), list = [];
+  if (cfg.ask) list.push(q);
+  if (cfg.hint && q.file) {
+    list.push(...[1, 2, 3].map(k => words(answer, k)));
+    if (cfg.ask) list.push(q); // 最後にもう一度問いかけて、おわり
   }
-  files.forEach(f => clip(f).catch(() => {}));
-  const order = [...files, files[0]];
-  const step = async i => {
-    const url = await clip(order[i]).catch(() => null);
-    if (me !== turn) return;
-    const next = () => { if (me === turn && i + 1 < order.length) hintTimer = setTimeout(step, HINT_WAIT, i + 1); };
-    if (!url) return next();
-    player.onended = next;
-    player.src = url;
-    player.play().catch(() => { if (me === turn) next(); });
-  };
-  step(0);
+  line = { list, i: 0, due: performance.now() + (cfg.ask ? 0 : cfg.wait * 1000) };
+  pump(0);
+  // 次に使う音声を先に読みこんでおく
+  for (const w of [...list, words(answer, 4), words(answer, 6), ...shown.map(c => words(c, 5)), { file: VOICE_PACK.clap }]) if (w.file) clip(w.file).catch(() => {});
 }
-function drawVoice() {
-  $("voice").setAttribute("aria-label", voiceOn ? "音声を消す" : "音声を出す");
-  $("voice").querySelector(".wave").setAttribute("d", voiceOn ? "M15.500 9a4 4 0 0 1 0 6M18.500 6a8 8 0 0 1 0 12" : "M16 9.500l5 5M21 9.500l-5 5");
+function pump(least) {
+  clearTimeout(hintTimer);
+  const l = line;
+  if (!l || l.i >= l.list.length) return;
+  hintTimer = setTimeout(async () => {
+    if (!await speak(l.list[l.i]) || l !== line) return;
+    l.i++; l.due = performance.now() + cfg.wait * 1000; pump(0);
+  }, Math.max(least, l.due - performance.now()));
 }
-$("voice").onclick = () => { voiceOn = !voiceOn; pref.set("voice", voiceOn ? "1" : "0"); drawVoice(); voiceOn ? ask() : hush(); };
-drawVoice();
-document.addEventListener("visibilitychange", () => { if (document.hidden) hush(); else if (started) ask(); });
+async function sayWrong(c) {
+  if (silent() || !cfg.wrong || wrongId === c.id) return; // 同じ動物の連打では、言いなおさない
+  clearTimeout(hintTimer);
+  const done = speak(words(c, 5, `それは、${c.name}だよ`));
+  wrongId = c.id;
+  if (await done) { wrongId = null; pump(1500); } // 少し待って、問いかけやヒントの続きにもどる
+}
+async function celebrate() {
+  if (silent()) return;
+  if (cfg.clap) clip(VOICE_PACK.clap).then(url => { if (locked && !$("win").hidden) { clapper.src = url; return clapper.play(); } }).catch(() => {});
+  if (cfg.right && !await speak(words(answer, 4, `あたり！${answer.name}！`))) return;
+  if (cfg.auto && !$("win").hidden) explain();
+}
+async function explain() {
+  if (silent() || $("win").classList.contains("talking")) return;
+  clapper.pause();
+  const done = speak(words(answer, 6, `${answer.name}。${answer.profile || ""}`));
+  $("win").classList.add("talking");
+  await done;
+  $("win").classList.remove("talking");
+}
+const tapGuide = () => { if (performance.now() - wonAt >= 700) explain(); };
+$("guide").addEventListener("pointerdown", e => { if (e.button === 0) tapGuide(); });
+$("guide").onclick = e => { if (e.detail === 0) tapGuide(); };
+
+/* ---- 音声の設定 ---- */
+function drawSound() {
+  for (const el of document.querySelectorAll("[data-set]")) el.type === "checkbox" ? el.checked = cfg[el.dataset.set] : el.value = cfg[el.dataset.set];
+  $("soundParts").disabled = !cfg.voice;
+  $("voice").querySelector(".wave").setAttribute("d", cfg.voice ? "M15.500 9a4 4 0 0 1 0 6M18.500 6a8 8 0 0 1 0 12" : "M16 9.500l5 5M21 9.500l-5 5");
+}
+$("sound").onchange = e => {
+  const el = e.target;
+  cfg[el.dataset.set] = el.type === "checkbox" ? el.checked : Number(el.value);
+  pref.set("sound", JSON.stringify(cfg)); drawSound();
+};
+$("voice").onclick = () => { hush(); $("sound").showModal(); };
+$("sound").addEventListener("close", ask);
+$("sound").addEventListener("click", e => { if (e.target === $("sound")) $("sound").close(); }); // 外側を押しても閉じる
+drawSound();
+document.addEventListener("visibilitychange", () => { if (document.hidden) hush(); else ask(); });
 $("startArt").innerHTML = ANIMALS[Math.floor(Math.random() * ANIMALS.length)].art;
 $("begin").onclick = () => {
   // iPad は、ボタンを押したときに一度音を鳴らしておかないと、あとから音を出せない
-  player.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
-  const ready = Promise.race([player.play().catch(() => {}), new Promise(r => setTimeout(r, 600))]);
+  const unlock = a => { a.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA="; return a.play().catch(() => {}); };
+  const ready = Promise.race([Promise.all([unlock(player), unlock(clapper)]), new Promise(r => setTimeout(r, 600))]);
   $("start").hidden = true; $("game").inert = false;
   newRound();
   ready.then(() => { started = true; ask(); });
@@ -496,7 +641,7 @@ $("next").onclick = e => { if (e.detail === 0) next(); };
 const still = e => { if (e.cancelable) e.preventDefault(); };
 $("game").addEventListener("touchstart", e => { if (!e.target.closest(".bar button, #voice")) still(e); }, { passive: false });
 $("game").addEventListener("touchmove", still, { passive: false });
-$("win").addEventListener("touchmove", e => { if (!e.target.closest("#winProfile")) still(e); }, { passive: false });
+$("win").addEventListener("touchmove", e => { if (!e.target.closest("#bubble")) still(e); }, { passive: false });
 document.addEventListener("gesturestart", still);
 new ResizeObserver(layout).observe($("stage"));
 
