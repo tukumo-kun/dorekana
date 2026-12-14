@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>どれかな？</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#fff6dc">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="どれかな？">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&family=M+PLUS+Rounded+1c:wght@700&display=swap" rel="stylesheet" crossorigin>
+<style>
+:root {
+  color-scheme: light;
+  --ink: #3a2148;
+  --paper: #fff6dc;
+  --pink: #ff2e7e;
+  --red: #e8153f;
+  --yellow: #ffd60a;
+  --orange: #ff8a00;
+  --sky: #18b7e8;
+  --display: "Mochiy Pop One", "Hiragino Maru Gothic ProN", "HGMaruGothicMPRO", "BIZ UDPGothic", sans-serif;
+  --body: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "HGMaruGothicMPRO", "BIZ UDPGothic", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  font-family: var(--body); font-weight: 700; color: var(--ink);
+  background: var(--paper); overflow: hidden;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation; -webkit-touch-callout: none;
+  -webkit-text-size-adjust: 100%; overscroll-behavior: none;
+}
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 4px solid var(--sky); outline-offset: 3px; }
+[hidden] { display: none !important; }
+
+/* ---- あそぶ画面 ---- */
+#game {
+  height: 100dvh; display: flex; flex-direction: column; user-select: none; -webkit-user-select: none;
+  padding: max(14px, env(safe-area-inset-top)) 16px max(12px, env(safe-area-inset-bottom));
+}
+#question {
+  margin: 0; text-align: center; font: 400 clamp(1.5rem, 6.2vmin, 3.4rem)/1.35 var(--display);
+  text-wrap: balance; overflow-wrap: anywhere;
+}
+#question b { font-weight: 400; color: var(--red); }
+#stage { flex: 1; min-height: 0; margin: 10px 0; display: flex; align-items: center; justify-content: center; }
+#grid { display: flex; flex-wrap: wrap; justify-content: center; }
+.tile { border: 0; background: none; padding: clamp(4px, 1.2vmin, 12px); border-radius: 28px; display: block; }
+.tile .art { animation: arrive .45s cubic-bezier(.3, 1.5, .5, 1) backwards; animation-delay: calc(var(--i) * 60ms); }
+.art, .art svg, .art img { display: block; width: 100%; height: 100%; }
+.art img { object-fit: contain; border-radius: 12%; -webkit-user-drag: none; }
+@keyframes arrive { from { transform: translateY(30%) scale(.4); opacity: 0; } }
+
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.stepper { display: flex; align-items: center; gap: 4px; }
+.stepper output { font: 400 1.5rem/1 var(--display); min-width: 3.4em; text-align: center; white-space: nowrap; }
+.round {
+  width: 48px; height: 48px; border-radius: 50%; border: 3px solid var(--ink); background: #fff;
+  font: 400 1.5rem/1 var(--display); display: grid; place-items: center; padding: 0; flex: none;
+}
+.round:disabled { opacity: .3; cursor: default; }
+.text-btn { white-space: nowrap; flex: none; border: 0; background: none; padding: 12px 4px; min-height: 48px; text-decoration: underline; text-underline-offset: 4px; }
+
+/* ---- あたり画面 ---- */
+#win { position: fixed; inset: 0; overflow: hidden; background: var(--pink); display: flex; flex-direction: column; align-items: center; }
+#win .swirl { position: absolute; left: 50%; top: 45%; width: 240vmax; height: 240vmax; margin: -120vmax; animation: spin 50s linear infinite; }
+#win .candy { position: absolute; width: var(--s); height: var(--s); left: var(--x); top: -18%; animation: fall var(--d) linear var(--w) infinite; }
+@keyframes spin { to { transform: rotate(1turn); } }
+@keyframes fall { to { transform: translateY(140dvh) rotate(var(--r)); } }
+#win h1 {
+  position: relative; z-index: 2; margin: max(2vmin, env(safe-area-inset-top)) 0 0;
+  font: 400 clamp(3.4rem, 17vmin, 9.5rem)/1.1 var(--display); color: var(--yellow);
+  -webkit-text-stroke: .16em var(--ink); paint-order: stroke fill;
+  filter: drop-shadow(0 .07em 0 var(--ink)); animation: bounce .7s cubic-bezier(.3, 1.6, .5, 1);
+}
+@keyframes bounce { from { transform: scale(.2) rotate(-14deg); } }
+#hero { position: relative; flex: 1; min-height: 0; width: 100%; display: grid; place-items: center; container-type: size; }
+#lolly { position: relative; width: min(94cqw, 100cqh); aspect-ratio: 1; animation: pop .6s cubic-bezier(.3, 1.5, .5, 1); }
+#lolly > svg { position: absolute; inset: 0; width: 100%; height: 100%; animation: spin 24s linear infinite reverse; }
+#heroArt { position: absolute; inset: 13%; width: auto; height: auto; animation: sway 1.6s ease-in-out infinite alternate; transform-origin: 50% 90%; }
+@keyframes pop { from { transform: scale(0); } }
+@keyframes sway { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+#label {
+  position: relative; z-index: 2; width: 100%; background: var(--yellow); border-top: 6px solid var(--ink);
+  padding: 14px 20px max(16px, env(safe-area-inset-bottom)); text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 6px; max-height: 46dvh;
+}
+#winName { margin: 0; font: 400 clamp(1.7rem, 7vmin, 3.2rem)/1.25 var(--display); color: var(--red); overflow-wrap: anywhere; }
+#winProfile { margin: 0; max-width: 34em; font-size: clamp(1rem, 2.9vmin, 1.4rem); line-height: 1.6; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; white-space: pre-line; overflow: auto; }
+.big {
+  margin-top: 6px; flex: none; border: 4px solid var(--ink); border-radius: 99px; background: var(--red); color: #fff;
+  font: 400 1.35rem/1 var(--display); padding: 15px 38px; box-shadow: 0 5px 0 var(--ink);
+}
+.big:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
+@media (max-height: 480px) {
+  #win h1 { font-size: 2.8rem; position: absolute; left: 24px; top: 12px; }
+  #label { padding-block: 8px; } .big { padding-block: 11px; margin-top: 0; }
+}
+
+/* ---- どうぶつの追加 ---- */
+dialog {
+  width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); border: 4px solid var(--ink); border-radius: 24px;
+  background: #fff; color: var(--ink); padding: 22px; overflow: auto;
+}
+dialog::backdrop { background: rgb(58 33 72 / .55); }
+dialog h2 { font: 400 1.4rem/1.3 var(--display); margin: 0; }
+.head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+form label, .check { display: block; margin-top: 14px; }
+form input[type=text], textarea { display: block; width: 100%; margin-top: 5px; padding: 11px 13px; border: 2px solid var(--ink); border-radius: 12px; background: #fff; font-size: 1rem; }
+form input[type=file] { display: block; margin-top: 6px; max-width: 100%; }
+#form .big { font-size: 1.1rem; margin-top: 18px; }
+#msg { min-height: 1.5em; margin: 12px 0 0; color: var(--red); }
+#mine { margin-top: 18px; }
+#list { list-style: none; margin: 8px 0 0; padding: 0; }
+#list li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 2px solid #eee3f2; }
+#list img { width: 56px; height: 56px; object-fit: contain; flex: none; }
+#list span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.check input { width: 22px; height: 22px; vertical-align: -5px; margin-right: 8px; accent-color: var(--red); }
+
+@media (prefers-reduced-motion: reduce) {
+  #win .swirl, #win .candy, #lolly > svg, #heroArt, #lolly, #win h1, .tile .art { animation: none; }
+  #win .candy { display: none; }
+}
+</style>
+</head>
+<body>
+
+<main id="game">
+  <h1 id="question" aria-live="polite"></h1>
+  <div id="stage"><div id="grid"></div></div>
+  <div class="bar">
+    <div class="stepper" role="group" aria-label="どうぶつの かず">
+      <button class="round" id="minus" aria-label="へらす">−</button>
+      <output id="count"></output>
+      <button class="round" id="plus" aria-label="ふやす">＋</button>
+    </div>
+    <button class="text-btn" id="openSettings">どうぶつ追加</button>
+  </div>
+</main>
+
+<section id="win" hidden aria-labelledby="winTitle">
+  <h1 id="winTitle">あたり！</h1>
+  <div id="hero"><div id="lolly"><div id="heroArt" class="art"></div></div></div>
+  <div id="label">
+    <h2 id="winName"></h2>
+    <p id="winProfile"></p>
+    <button class="big" id="next">つぎへ</button>
+  </div>
+</section>
+
+<dialog id="settings" aria-labelledby="setTitle">
+  <div class="head">
+    <h2 id="setTitle">どうぶつを追加</h2>
+    <button class="round" id="closeSettings" aria-label="とじる">×</button>
+  </div>
+  <form id="form">
+    <label>画像<input type="file" id="fImage" accept="image/*" required></label>
+    <label>名前<input type="text" id="fName" maxlength="20" required></label>
+    <label>プロフィール<textarea id="fProfile" rows="3" maxlength="200"></textarea></label>
+    <button class="big">追加する</button>
+  </form>
+  <p id="msg" role="status"></p>
+  <div id="mine" hidden>
+    <h2>追加したどうぶつ</h2>
+    <label class="check"><input type="checkbox" id="onlyMine">追加したどうぶつだけで遊ぶ</label>
+    <ul id="list"></ul>
+  </div>
+</dialog>
+
+<script src="animals.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+
+const INK = "#3a2148";
+
+/* ========== 追加したどうぶつの保存（この端末のブラウザ内だけ） ========== */
+let mine = [];
+const dbReady = new Promise((ok, ng) => {
+  const r = indexedDB.open("dorekana", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("chars", { keyPath: "id" });
+  r.onsuccess = () => ok(r.result);
+  r.onerror = () => ng(r.error);
+});
+dbReady.catch(() => {});
+async function store(mode, run) {
+  const db = await dbReady;
+  return new Promise((ok, ng) => {
+    const tx = db.transaction("chars", mode), req = run(tx.objectStore("chars"));
+    tx.oncomplete = () => ok(req.result);
+    tx.onerror = tx.onabort = () => ng(tx.error);
+  });
+}
+async function loadMine() {
+  const rows = await store("readonly", s => s.getAll());
+  mine.forEach(c => URL.revokeObjectURL(c.url));
+  mine = rows.map(c => ({ ...c, url: URL.createObjectURL(c.image) }));
+}
+async function shrink(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const w = img.naturalWidth || 800, h = img.naturalHeight || 800, k = Math.min(1, 900 / Math.max(w, h));
+    const cv = document.createElement("canvas");
+    cv.width = Math.max(1, Math.round(w * k)); cv.height = Math.max(1, Math.round(h * k));
+    cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+    const blob = await new Promise(r => cv.toBlob(r, "image/png"));
+    if (!blob) throw new Error("toBlob");
+    return blob;
+  } finally { URL.revokeObjectURL(url); }
+}
+
+const pref = {
+  get(k) { try { return localStorage.getItem("dorekana." + k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem("dorekana." + k, v); } catch {} }
+};
+
+/* ========== ゲーム ========== */
+const MIN = 2, MAX = 10;
+let count = 5; // ひらくたびに 5ひきから はじまる
+let onlyMine = pref.get("onlyMine") === "1";
+let shown = [], answer = null, locked = false;
+
+// 2人以上いないと遊べないので、足りないときは全員から選ぶ
+const pool = () => onlyMine && mine.length >= MIN ? mine : [...ANIMALS, ...mine];
+const limit = () => Math.min(MAX, pool().length);
+
+function shuffle(a) {
+  a = [...a];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function putArt(el, c) {
+  if (c.art) { el.innerHTML = c.art; return; }
+  const img = new Image();
+  img.src = c.url; img.alt = ""; img.draggable = false;
+  el.replaceChildren(img);
+}
+function newRound() {
+  const n = Math.min(count, limit()), last = answer && answer.id;
+  // よく似たどうぶつ（同じ group）は、同じ問題に一緒に出さない
+  const seen = new Set();
+  shown = shuffle(pool()).filter(c => !c.group || (!seen.has(c.group) && seen.add(c.group))).slice(0, n);
+  const choices = shown.filter(c => c.id !== last);
+  answer = choices[Math.floor(Math.random() * choices.length)];
+  locked = false;
+
+  const b = document.createElement("b");
+  b.textContent = answer.name;
+  $("question").replaceChildren(b, "は どれかな？");
+  $("count").textContent = n + "ひき";
+  $("minus").disabled = n <= MIN;
+  $("plus").disabled = n >= limit();
+
+  $("grid").replaceChildren(...shown.map((c, i) => {
+    const t = document.createElement("button"), art = document.createElement("span");
+    t.className = "tile"; t.style.setProperty("--i", i);
+    t.setAttribute("aria-label", c.name);
+    art.className = "art"; putArt(art, c);
+    t.append(art);
+    t.onclick = () => tap(c, t);
+    return t;
+  }));
+  layout();
+}
+// 人数と画面の形にあわせて、いちばん大きく見える並べ方をえらぶ
+function layout() {
+  const W = $("stage").clientWidth, H = $("stage").clientHeight, n = shown.length;
+  let best = { size: 0, cols: 1 };
+  for (let cols = 1; cols <= n; cols++) {
+    const size = Math.floor(Math.min(W / cols, H / Math.ceil(n / cols), 420));
+    if (size > best.size) best = { size, cols };
+  }
+  $("grid").style.width = best.size * best.cols + "px";
+  for (const t of $("grid").children) t.style.width = t.style.height = best.size + "px";
+}
+function tap(c, tile) {
+  if (locked) return;
+  if (c.id !== answer.id) {
+    tile.getAnimations().forEach(a => a.cancel());
+    tile.animate([0, -9, 9, -8, 8, -5, 5, 0].map(x => ({ transform: `translateX(${x}%) rotate(${x / 2}deg)` })), { duration: 480 });
+    return;
+  }
+  locked = true;
+  putArt($("heroArt"), c);
+  $("winName").textContent = c.name;
+  $("winProfile").textContent = c.profile;
+  $("winProfile").hidden = !c.profile;
+  $("winProfile").scrollTop = 0;
+  $("game").inert = true;
+  $("win").hidden = false;
+  $("next").focus({ preventScroll: true, focusVisible: false });
+}
+function setCount(d) {
+  count = Math.max(MIN, Math.min(limit(), Math.min(count, limit()) + d));
+  newRound();
+}
+$("minus").onclick = () => setCount(-1);
+$("plus").onclick = () => setCount(1);
+$("next").onclick = () => { $("win").hidden = true; $("game").inert = false; newRound(); };
+new ResizeObserver(layout).observe($("stage"));
+
+/* ========== キャンディのもよう ========== */
+function swirlPaths(arms, R, twist, colors) {
+  const pt = (r, a) => `${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)}`;
+  const step = Math.PI * 2 / arms, N = 28;
+  return Array.from({ length: arms }, (_, k) => {
+    const out = [], back = [];
+    for (let i = 0; i <= N; i++) {
+      const r = R * i / N, a = k * step + twist * i / N;
+      out.push(pt(r, a)); back.unshift(pt(r, a + step * 1.02));
+    }
+    const mid = k * step + twist + step / 2;
+    return `<path fill="${colors[k % colors.length]}" d="M${out.join("L")}L${pt(R * 1.01, mid)}L${back.join("L")}z"/>`;
+  }).join("");
+}
+(function decorate() {
+  const bg = `<svg class="swirl" viewBox="-100 -100 200 200" aria-hidden="true">${swirlPaths(18, 100, 2.6, ["#ff2e7e", "#ffd60a", "#ff8a00"])}</svg>`;
+  const hues = [["#18b7e8", "#fff"], ["#39c172", "#fff3a0"], ["#e8153f", "#fff"], ["#9b5de5", "#ffd60a"]];
+  const candies = Array.from({ length: 16 }, (_, i) => {
+    const s = 5 + Math.random() * 5, d = 6 + Math.random() * 6;
+    return `<svg class="candy" viewBox="-60 -60 120 120" aria-hidden="true" style="--s:${s}vmax;--x:${i * 6.2 - 1}%;--d:${d}s;--w:${-Math.random() * d}s;--r:${Math.random() < .5 ? -540 : 540}deg">
+      <g stroke="${INK}" stroke-width="5" stroke-linejoin="round"><path d="M-30 0l-26-19v38zM30 0l26-19v38z" fill="${hues[i % 4][0]}"/></g>
+      ${swirlPaths(8, 33, 1.5, hues[i % 4])}<circle r="33" fill="none" stroke="${INK}" stroke-width="5"/></svg>`;
+  }).join("");
+  $("win").insertAdjacentHTML("afterbegin", bg + candies);
+  $("lolly").insertAdjacentHTML("afterbegin",
+    `<svg viewBox="-104 -104 208 208" aria-hidden="true"><circle r="101" fill="${INK}"/>${swirlPaths(12, 95, 1.7, ["#fff", "#ffd3e4"])}<circle r="87" fill="none" stroke="#e8153f" stroke-width="14" stroke-dasharray="22.78 22.78"/></svg>`);
+})();
+
+/* ========== せってい ========== */
+function renderList() {
+  $("mine").hidden = !mine.length;
+  $("onlyMine").checked = onlyMine && mine.length >= MIN;
+  $("onlyMine").disabled = mine.length < MIN;
+  $("list").replaceChildren(...mine.map(c => {
+    const li = document.createElement("li"), img = new Image(), name = document.createElement("span"), del = document.createElement("button");
+    img.src = c.url; img.alt = ""; name.textContent = c.name;
+    del.className = "text-btn"; del.textContent = "削除"; del.setAttribute("aria-label", c.name + "を削除");
+    del.onclick = async () => {
+      if (!confirm(`「${c.name}」を削除しますか？`)) return;
+      try { await store("readwrite", s => s.delete(c.id)); await loadMine(); renderList(); $("msg").textContent = `「${c.name}」を削除しました`; }
+      catch { $("msg").textContent = "削除できませんでした。もう一度お試しください。"; }
+    };
+    li.append(img, name, del);
+    return li;
+  }));
+}
+$("openSettings").onclick = () => { $("msg").textContent = ""; renderList(); $("settings").showModal(); };
+$("closeSettings").onclick = () => $("settings").close();
+$("settings").addEventListener("close", newRound);
+$("onlyMine").onchange = e => { onlyMine = e.target.checked; pref.set("onlyMine", onlyMine ? "1" : "0"); };
+$("form").onsubmit = async e => {
+  e.preventDefault();
+  const btn = e.submitter || $("form").querySelector("button"), name = $("fName").value.trim();
+  if (!name) { $("msg").textContent = "名前を入力してください。"; return; }
+  btn.disabled = true;
+  try {
+    let image;
+    try { image = await shrink($("fImage").files[0]); }
+    catch { $("msg").textContent = "この画像は読み込めませんでした。PNGかJPEGの画像を選んでください。"; return; }
+    const row = { id: "m" + Date.now(), name, profile: $("fProfile").value.trim(), image };
+    await store("readwrite", s => s.put(row));
+    await loadMine();
+    $("form").reset(); renderList();
+    $("msg").textContent = `「${name}」を追加しました`;
+  } catch { $("msg").textContent = "保存できませんでした。プライベートブラウズを解除してお試しください。"; }
+  finally { btn.disabled = false; }
+};
+
+loadMine().catch(() => {}).then(newRound);
+
+/* ========== オフライン対応（Webに公開した版だけ。専用ブラウザでは使わない） ========== */
+if ("serviceWorker" in navigator && location.protocol === "https:" && !(window.chrome && chrome.webview)) {
+  addEventListener("load", async () => {
+    try {
+      await navigator.serviceWorker.register("sw.js");
+      await navigator.serviceWorker.ready;
+      // 100匹分の名前と説明に使う文字のフォントを、先にぜんぶ保存しておく
+      const text = document.body.textContent + ANIMALS.map(a => a.name + a.profile).join("") + "0123456789ひきはどれかな？";
+      await Promise.all([document.fonts.load('20px "Mochiy Pop One"', text), document.fonts.load('700 20px "M PLUS Rounded 1c"', text)]);
+      const urls = performance.getEntriesByType("resource").map(x => x.name).filter(u => /^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(u));
+      const box = await caches.open("dorekana-fonts");
+      for (const u of new Set(urls)) {
+        if (await box.match(u, { ignoreVary: true })) continue;
+        const res = await fetch(u);
+        if (res.ok) await box.put(u, res);
+      }
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+    } catch {}
+  });
+}
+</script>
+</body>
+</html>

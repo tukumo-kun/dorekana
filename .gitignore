@@ -1,0 +1,10 @@
+# 公開するのはゲームのファイルだけ
+*
+!.gitignore
+!.nojekyll
+!index.html
+!animals.js
+!sw.js
+!manifest.webmanifest
+!icon-180.png
+!icon-512.png
