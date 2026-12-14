@@ -11,3 +11,4 @@
 !voice.js
 !voice/
 !voice/*.mp3
+!voice/*.bin

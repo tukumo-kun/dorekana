@@ -28,9 +28,7 @@ self.addEventListener("fetch", e => {
     e.respondWith(caches.open(VOICE).then(async c => {
       const saved = await c.match(url.href);
       if (saved) return saved;
-      const res = await fetch(e.request);
-      if (res.status === 200) await c.put(url.href, res.clone());
-      return res;
+      return fetch(e.request); // まとめたファイルの保存は index.html 側で行う
     }));
   else if (url.origin === location.origin) e.respondWith(appFile(e.request));
   else if (/^fonts\.(googleapis|gstatic)\.com$/.test(url.hostname))

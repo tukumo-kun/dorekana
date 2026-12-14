@@ -184,6 +184,7 @@ form input[type=file] { display: block; margin-top: 6px; max-width: 100%; }
   <h1 id="startTitle">どれかな？</h1>
   <div class="art" id="startArt"></div>
   <button class="big" id="begin">はじめる</button>
+  <p id="ready" role="status"></p>
   <p>音声: VOICEVOX:ずんだもん</p>
 </section>
 
@@ -407,9 +408,20 @@ const HINT_WAIT = 10000;
 const player = new Audio(), clips = new Map();
 let started = false, voiceOn = pref.get("voice") !== "0", turn = 0, hintTimer = 0;
 
+// まとめて保存した音声があればそれを使い、なければ1つずつ読みこむ
+let voicePack = (async () => {
+  try {
+    const r = await (await caches.open("dorekana-voice")).match(new URL("voice/" + VOICE_PACK.file, location.href).href);
+    return r ? await r.blob() : null;
+  } catch { return null; }
+})();
 function clip(file) { // 読みこんだ音声は使いまわす
   if (!clips.has(file)) {
-    const p = fetch("voice/" + file).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); }).then(b => URL.createObjectURL(b));
+    const p = voicePack.then(pack => {
+      const at = pack && VOICE_PACK.pos[file];
+      if (at) return pack.slice(at[0], at[0] + at[1], "audio/mpeg");
+      return fetch("voice/" + file).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); });
+    }).then(b => URL.createObjectURL(b));
     p.catch(() => clips.delete(file));
     clips.set(file, p);
   }
@@ -606,12 +618,16 @@ if ("serviceWorker" in navigator && location.protocol === "https:" && !(window.c
         const res = await fetch(u);
         if (res.ok) await box.put(u, res);
       }
-      // 音声もぜんぶ保存しておく（使わなくなったものは消す）
-      const files = [...new Set(Object.values(VOICES).flat())], vbox = await caches.open("dorekana-voice");
-      const want = new Set(files.map(f => new URL("voice/" + f, location.href).href));
-      for (const q of await vbox.keys()) if (!want.has(q.url)) await vbox.delete(q);
-      const have = new Set((await vbox.keys()).map(q => q.url)), todo = [...want].filter(u => !have.has(u));
-      await Promise.all(Array.from({ length: 6 }, async () => { for (let u; (u = todo.pop());) { const res = await fetch(u); if (res.ok && !(await vbox.match(u))) await vbox.put(u, res); } }));
+      // 音声は1つにまとめたファイルで保存する（古い版は消す）
+      const url = new URL("voice/" + VOICE_PACK.file, location.href).href, vbox = await caches.open("dorekana-voice");
+      for (const q of await vbox.keys()) if (q.url !== url) await vbox.delete(q);
+      if (!(await vbox.match(url))) {
+        $("ready").textContent = "オフライン用に保存中…";
+        const res = await fetch(url);
+        if (res.ok && !(await vbox.match(url))) await vbox.put(url, res.clone());
+        voicePack = res.ok ? res.blob() : voicePack;
+      }
+      if (await vbox.match(url)) $("ready").textContent = "ネットがなくても遊べます";
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
     } catch {}
   });
