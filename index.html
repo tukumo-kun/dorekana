@@ -775,13 +775,17 @@ async function saveFonts() { // 100匹分の名前と説明に使う文字のフ
 if ("serviceWorker" in navigator && location.protocol === "https:" && !(window.chrome && chrome.webview)) {
   addEventListener("load", async () => {
     $("ready").textContent = "オフライン用に保存中…";
-    try {
-      await navigator.serviceWorker.register("sw.js");
-      await navigator.serviceWorker.ready;
-      await Promise.all([saveVoices(), saveFonts()]);
-      $("ready").textContent = "ネットがなくても遊べます";
-      if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
-    } catch { $("ready").textContent = ""; }
+    for (let i = 1; i <= 6; i++) { // 電波などで失敗したら、少し待ってやりなおす
+      try {
+        await navigator.serviceWorker.register("sw.js");
+        await navigator.serviceWorker.ready;
+        await Promise.all([saveVoices(), saveFonts()]);
+        $("ready").textContent = "ネットがなくても遊べます";
+        if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+        return;
+      } catch { await new Promise(r => setTimeout(r, i * 3000)); }
+    }
+    $("ready").textContent = "";
   });
 }
 </script>
