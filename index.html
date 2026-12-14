@@ -603,33 +603,39 @@ $("form").onsubmit = async e => {
 loadMine().catch(() => {}).then(newRound);
 
 /* ========== オフライン対応（Webに公開した版だけ。専用ブラウザでは使わない） ========== */
+async function saveVoices() { // 音声は1つにまとめたファイルで保存する（古い版は消す）
+  const url = new URL("voice/" + VOICE_PACK.file, location.href).href, box = await caches.open("dorekana-voice");
+  if (!(await box.match(url))) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(res.status);
+    const blob = await res.blob();
+    await box.put(url, new Response(blob, { headers: { "Content-Type": "application/octet-stream" } }));
+    voicePack = Promise.resolve(blob);
+  }
+  for (const q of await box.keys()) if (q.url !== url) await box.delete(q);
+}
+async function saveFonts() { // 100匹分の名前と説明に使う文字のフォントを、ぜんぶ保存する
+  const text = document.body.textContent + ANIMALS.map(a => a.name + a.profile).join("") + "0123456789ひきはどれかな？";
+  const faces = await Promise.all([document.fonts.load('20px "Mochiy Pop One"', text), document.fonts.load('700 20px "M PLUS Rounded 1c"', text)]);
+  if (!faces.flat().length) throw new Error("fonts");
+  const urls = new Set(performance.getEntriesByType("resource").map(x => x.name).filter(u => /^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(u)));
+  const box = await caches.open("dorekana-fonts");
+  await Promise.all([...urls].map(async u => {
+    if (await box.match(u, { ignoreVary: true })) return;
+    const res = await fetch(u);
+    if (res.ok) await box.put(u, res);
+  }));
+}
 if ("serviceWorker" in navigator && location.protocol === "https:" && !(window.chrome && chrome.webview)) {
   addEventListener("load", async () => {
+    $("ready").textContent = "オフライン用に保存中…";
     try {
       await navigator.serviceWorker.register("sw.js");
       await navigator.serviceWorker.ready;
-      // 100匹分の名前と説明に使う文字のフォントを、先にぜんぶ保存しておく
-      const text = document.body.textContent + ANIMALS.map(a => a.name + a.profile).join("") + "0123456789ひきはどれかな？";
-      await Promise.all([document.fonts.load('20px "Mochiy Pop One"', text), document.fonts.load('700 20px "M PLUS Rounded 1c"', text)]);
-      const urls = performance.getEntriesByType("resource").map(x => x.name).filter(u => /^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(u));
-      const box = await caches.open("dorekana-fonts");
-      for (const u of new Set(urls)) {
-        if (await box.match(u, { ignoreVary: true })) continue;
-        const res = await fetch(u);
-        if (res.ok) await box.put(u, res);
-      }
-      // 音声は1つにまとめたファイルで保存する（古い版は消す）
-      const url = new URL("voice/" + VOICE_PACK.file, location.href).href, vbox = await caches.open("dorekana-voice");
-      for (const q of await vbox.keys()) if (q.url !== url) await vbox.delete(q);
-      if (!(await vbox.match(url))) {
-        $("ready").textContent = "オフライン用に保存中…";
-        const res = await fetch(url);
-        if (res.ok && !(await vbox.match(url))) await vbox.put(url, res.clone());
-        voicePack = res.ok ? res.blob() : voicePack;
-      }
-      if (await vbox.match(url)) $("ready").textContent = "ネットがなくても遊べます";
+      await Promise.all([saveVoices(), saveFonts()]);
+      $("ready").textContent = "ネットがなくても遊べます";
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
-    } catch {}
+    } catch { $("ready").textContent = ""; }
   });
 }
 </script>
