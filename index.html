@@ -612,8 +612,9 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) hush(
 $("startArt").innerHTML = ANIMALS[Math.floor(Math.random() * ANIMALS.length)].art;
 $("begin").onclick = () => {
   // iPad は、ボタンを押したときに一度音を鳴らしておかないと、あとから音を出せない
-  const unlock = a => { a.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA="; return a.play().catch(() => {}); };
-  const ready = Promise.race([Promise.all([unlock(player), unlock(clapper)]), new Promise(r => setTimeout(r, 600))]);
+  const quiet = "data:audio/wav;base64," + btoa("RIFF\x44\x03\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x40\x1f\0\0\x40\x1f\0\0\x01\0\x08\0data\x20\x03\0\0" + "\x80".repeat(800)); // 0.1秒の無音
+  const unlock = a => { a.src = quiet; return a.play().catch(() => {}); };
+  const ready = Promise.race([Promise.all([unlock(player), unlock(clapper)]), new Promise(r => setTimeout(r, 1500))]);
   $("start").hidden = true; $("game").inert = false;
   newRound();
   ready.then(() => { started = true; ask(); });
