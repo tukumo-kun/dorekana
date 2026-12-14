@@ -545,6 +545,7 @@ function speak({ file, text }) {
 function hush() { line = null; clearTimeout(hintTimer); clapper.pause(); stopVoice(); }
 
 function ask() {
+  if (!started) return; // 「はじめる」で音の準備をしている間は、じゃましない
   hush();
   if (silent() || locked) return;
   const q = words(answer, 0, answer.name + "は、どれかな？"), list = [];
