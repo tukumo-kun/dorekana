@@ -87,6 +87,20 @@ button { cursor: pointer; }
 #game, #win { touch-action: none; }
 #winProfile { touch-action: pan-y; }
 
+#game { position: relative; }
+#question { padding: 0 52px; }
+#voice { position: absolute; z-index: 2; left: max(12px, env(safe-area-inset-left)); top: max(10px, env(safe-area-inset-top)); }
+
+/* ---- はじめる画面 ---- */
+#start {
+  position: fixed; inset: 0; z-index: 10; background: var(--paper); display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 4vmin; padding: 20px; text-align: center; touch-action: none;
+}
+#start h1 { margin: 0; font: 400 clamp(2.6rem, 12vmin, 6.5rem)/1.2 var(--display); color: var(--red); }
+#start .art { width: min(44vmin, 360px); height: min(44vmin, 360px); }
+#start .big { font-size: clamp(1.7rem, 6vmin, 3rem); padding: .75em 1.8em; }
+#start p { margin: 0; font-size: .85rem; }
+
 /* ---- あたり画面 ---- */
 #win { position: fixed; inset: 0; overflow: hidden; background: var(--pink); display: flex; flex-direction: column; align-items: center; }
 #win .swirl { position: absolute; left: 50%; top: 45%; width: 240vmax; height: 240vmax; margin: -120vmax; animation: spin 50s linear infinite; }
@@ -166,7 +180,15 @@ form input[type=file] { display: block; margin-top: 6px; max-width: 100%; }
 </head>
 <body>
 
-<main id="game">
+<section id="start" aria-labelledby="startTitle">
+  <h1 id="startTitle">どれかな？</h1>
+  <div class="art" id="startArt"></div>
+  <button class="big" id="begin">はじめる</button>
+  <p>音声: VOICEVOX:ずんだもん</p>
+</section>
+
+<main id="game" inert>
+  <button class="round" id="voice"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.500V5.500L7.500 9.500z" fill="currentColor"/><path class="wave"/></svg></button>
   <h1 id="question" aria-live="polite"></h1>
   <div id="stage"><div id="grid"></div></div>
   <div class="bar">
@@ -228,6 +250,7 @@ form input[type=file] { display: block; margin-top: 6px; max-width: 100%; }
 </dialog>
 
 <script src="animals.js"></script>
+<script src="voice.js"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -330,6 +353,7 @@ function newRound() {
     return t;
   }));
   layout();
+  if (started) ask();
 }
 // 人数と画面の形にあわせて、いちばん大きく見える並べ方をえらぶ
 function layout() {
@@ -354,6 +378,7 @@ function tap(c, tile) {
     return;
   }
   locked = true;
+  hush();
   putArt($("heroArt"), c);
   $("winName").textContent = c.name;
   $("winProfile").textContent = c.profile;
@@ -376,13 +401,74 @@ function next() {
   $("win").hidden = true; $("game").inert = false; newRound();
 }
 
+/* ========== 音声 ==========
+   「〇〇はどれかな？」のあと、10秒たつごとにヒントを1つずつしゃべる。 */
+const HINT_WAIT = 10000;
+const player = new Audio(), clips = new Map();
+let started = false, voiceOn = pref.get("voice") !== "0", turn = 0, hintTimer = 0;
+
+function clip(file) { // 読みこんだ音声は使いまわす
+  if (!clips.has(file)) {
+    const p = fetch("voice/" + file).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); }).then(b => URL.createObjectURL(b));
+    p.catch(() => clips.delete(file));
+    clips.set(file, p);
+  }
+  return clips.get(file);
+}
+function hush() {
+  turn++; clearTimeout(hintTimer); player.pause();
+  if (window.speechSynthesis) speechSynthesis.cancel();
+}
+// 問いかけ(0) → ヒント1〜3 → 最後にもう一度問いかけて、おわり
+function ask() {
+  hush();
+  if (!voiceOn || locked || document.hidden || $("settings").open || $("howto").open) return;
+  const me = turn, files = window.VOICES && answer.art ? VOICES[answer.name] : null;
+  if (!files) { // 自分で追加した動物は、端末の読み上げ機能で問いかけだけ
+    if (window.speechSynthesis) {
+      const u = new SpeechSynthesisUtterance(answer.name + "は、どれかな？");
+      u.lang = "ja-JP"; speechSynthesis.speak(u);
+    }
+    return;
+  }
+  files.forEach(f => clip(f).catch(() => {}));
+  const order = [...files, files[0]];
+  const step = async i => {
+    const url = await clip(order[i]).catch(() => null);
+    if (me !== turn) return;
+    const next = () => { if (me === turn && i + 1 < order.length) hintTimer = setTimeout(step, HINT_WAIT, i + 1); };
+    if (!url) return next();
+    player.onended = next;
+    player.src = url;
+    player.play().catch(() => { if (me === turn) next(); });
+  };
+  step(0);
+}
+function drawVoice() {
+  $("voice").setAttribute("aria-label", voiceOn ? "音声を消す" : "音声を出す");
+  $("voice").querySelector(".wave").setAttribute("d", voiceOn ? "M15.500 9a4 4 0 0 1 0 6M18.500 6a8 8 0 0 1 0 12" : "M16 9.500l5 5M21 9.500l-5 5");
+}
+$("voice").onclick = () => { voiceOn = !voiceOn; pref.set("voice", voiceOn ? "1" : "0"); drawVoice(); voiceOn ? ask() : hush(); };
+drawVoice();
+document.addEventListener("visibilitychange", () => { if (document.hidden) hush(); else if (started) ask(); });
+$("startArt").innerHTML = ANIMALS[Math.floor(Math.random() * ANIMALS.length)].art;
+$("begin").onclick = () => {
+  // iPad は、ボタンを押したときに一度音を鳴らしておかないと、あとから音を出せない
+  player.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+  const ready = Promise.race([player.play().catch(() => {}), new Promise(r => setTimeout(r, 600))]);
+  $("start").hidden = true; $("game").inert = false;
+  newRound();
+  ready.then(() => { started = true; ask(); });
+};
+
 /* ========== タッチ ==========
    小さな子は指がすべりやすいので、はなすのを待たずに、触れた瞬間に反応する。
    どうぶつのいない所から指をすべらせたときは、はなした所のどうぶつを選ぶ。 */
 const strays = new Set();
 const tileAt = el => el && el.closest ? el.closest(".tile") : null;
 $("game").addEventListener("pointerdown", e => {
-  if (e.button !== 0 || e.target.closest(".bar button")) return;
+  if (e.button !== 0 || e.target.closest(".bar button, #voice")) return;
+  if (e.target.closest("#question")) { ask(); return; } // 問いかけの文字をさわると、もう一度しゃべる
   const t = tileAt(e.target);
   if (t) t.hit(); else strays.add(e.pointerId);
 });
@@ -396,7 +482,7 @@ $("next").addEventListener("pointerdown", e => { if (e.button === 0) next(); });
 $("next").onclick = e => { if (e.detail === 0) next(); };
 // iPad の「戻る」スワイプ、画面のゆれ、拡大を止める
 const still = e => { if (e.cancelable) e.preventDefault(); };
-$("game").addEventListener("touchstart", e => { if (!e.target.closest(".bar button")) still(e); }, { passive: false });
+$("game").addEventListener("touchstart", e => { if (!e.target.closest(".bar button, #voice")) still(e); }, { passive: false });
 $("game").addEventListener("touchmove", still, { passive: false });
 $("win").addEventListener("touchmove", e => { if (!e.target.closest("#winProfile")) still(e); }, { passive: false });
 document.addEventListener("gesturestart", still);
@@ -414,7 +500,8 @@ new ResizeObserver(layout).observe($("stage"));
   if (apple) {
     if (navigator.standalone || matchMedia("(display-mode: standalone)").matches) return;
     btn.querySelector("path").setAttribute("d", "M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6");
-    btn.onclick = () => $("howto").showModal();
+    btn.onclick = () => { hush(); $("howto").showModal(); };
+    $("howto").addEventListener("close", ask);
     btn.hidden = false;
     return;
   }
@@ -479,7 +566,7 @@ function renderList() {
     return li;
   }));
 }
-$("openSettings").onclick = () => { $("msg").textContent = ""; renderList(); $("settings").showModal(); };
+$("openSettings").onclick = () => { hush(); $("msg").textContent = ""; renderList(); $("settings").showModal(); };
 $("closeSettings").onclick = () => $("settings").close();
 $("settings").addEventListener("close", newRound);
 $("onlyMine").onchange = e => { onlyMine = e.target.checked; pref.set("onlyMine", onlyMine ? "1" : "0"); };
@@ -519,6 +606,12 @@ if ("serviceWorker" in navigator && location.protocol === "https:" && !(window.c
         const res = await fetch(u);
         if (res.ok) await box.put(u, res);
       }
+      // 音声もぜんぶ保存しておく（使わなくなったものは消す）
+      const files = [...new Set(Object.values(VOICES).flat())], vbox = await caches.open("dorekana-voice");
+      const want = new Set(files.map(f => new URL("voice/" + f, location.href).href));
+      for (const q of await vbox.keys()) if (!want.has(q.url)) await vbox.delete(q);
+      const have = new Set((await vbox.keys()).map(q => q.url)), todo = [...want].filter(u => !have.has(u));
+      await Promise.all(Array.from({ length: 6 }, async () => { for (let u; (u = todo.pop());) { const res = await fetch(u); if (res.ok && !(await vbox.match(u))) await vbox.put(u, res); } }));
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
     } catch {}
   });

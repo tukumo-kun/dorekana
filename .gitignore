@@ -8,3 +8,6 @@
 !manifest.webmanifest
 !icon-180.png
 !icon-512.png
+!voice.js
+!voice/
+!voice/*.mp3
