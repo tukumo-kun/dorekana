@@ -54,10 +54,15 @@ button { cursor: pointer; }
 #question b { font-weight: 400; color: var(--red); }
 #stage { flex: 1; min-height: 0; margin: 10px 0; display: flex; align-items: center; justify-content: center; }
 #grid { display: flex; flex-wrap: wrap; justify-content: center; }
-.tile { border: 0; background: none; padding: clamp(4px, 1.2vmin, 12px); border-radius: 28px; display: block; }
+.tile { border: 0; background: none; padding: clamp(4px, 1.2vmin, 12px); border-radius: 28px; display: block; position: relative; }
 .tile .art { animation: arrive .45s cubic-bezier(.3, 1.5, .5, 1) backwards; animation-delay: calc(var(--i) * 60ms); }
 .art, .art svg, .art img { display: block; width: 100%; height: 100%; }
 .art img { object-fit: contain; border-radius: 12%; -webkit-user-drag: none; }
+.tile .name {
+  position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); z-index: 2; opacity: 0; pointer-events: none;
+  width: max-content; max-width: 100%; padding: .3em .7em; border-radius: 1em; background: var(--ink); color: #fff;
+  font: 400 max(13px, calc(var(--size) * .085))/1.25 var(--display); overflow-wrap: anywhere;
+}
 @keyframes arrive { from { transform: translateY(30%) scale(.4); opacity: 0; } }
 
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -78,6 +83,10 @@ button { cursor: pointer; }
   .text-btn { font-size: .85rem; }
 }
 
+/* 指がすべっても、スクロールや拡大にならないようにする */
+#game, #win { touch-action: none; }
+#winProfile { touch-action: pan-y; }
+
 /* ---- あたり画面 ---- */
 #win { position: fixed; inset: 0; overflow: hidden; background: var(--pink); display: flex; flex-direction: column; align-items: center; }
 #win .swirl { position: absolute; left: 50%; top: 45%; width: 240vmax; height: 240vmax; margin: -120vmax; animation: spin 50s linear infinite; }
@@ -97,6 +106,19 @@ button { cursor: pointer; }
 #heroArt { position: absolute; inset: 13%; width: auto; height: auto; animation: sway 1.6s ease-in-out infinite alternate; transform-origin: 50% 90%; }
 @keyframes pop { from { transform: scale(0); } }
 @keyframes sway { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+/* つぎへ: 子どもの手でも押しやすい、右側の大きな矢印 */
+#next {
+  --d: clamp(112px, 24vmin, 210px);
+  position: absolute; z-index: 3; right: max(3vw, env(safe-area-inset-right)); top: calc(50% - var(--d) / 2);
+  width: var(--d); height: var(--d); padding: 0; border: 6px solid var(--ink); border-radius: 50%;
+  background: var(--sky); box-shadow: 0 8px 0 var(--ink);
+  animation: nextIn .4s .5s cubic-bezier(.3, 1.6, .5, 1) backwards, nudge 1.3s 1.2s ease-in-out infinite;
+}
+#next svg { display: block; width: 72%; margin: auto; }
+#next::after { content: ""; position: absolute; inset: -22px; border-radius: 50%; } /* まわりを押しても反応する */
+@keyframes nextIn { from { transform: scale(0); } }
+@keyframes nudge { 50% { transform: translateX(10px) scale(1.06); } }
+@media (orientation: portrait) { #next { top: auto; bottom: 22px; } }
 #label {
   position: relative; z-index: 2; width: 100%; background: var(--yellow); border-top: 6px solid var(--ink);
   padding: 14px 20px max(16px, env(safe-area-inset-bottom)); text-align: center;
@@ -128,6 +150,8 @@ form input[type=file] { display: block; margin-top: 6px; max-width: 100%; }
 #form .big { font-size: 1.1rem; margin-top: 18px; }
 #msg { min-height: 1.5em; margin: 12px 0 0; color: var(--red); }
 #mine { margin-top: 18px; }
+#howto ol { margin: 0; padding-left: 1.6em; line-height: 1.7; }
+#howto p { margin: 14px 0 0; line-height: 1.7; }
 #list { list-style: none; margin: 8px 0 0; padding: 0; }
 #list li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 2px solid #eee3f2; }
 #list img { width: 56px; height: 56px; object-fit: contain; flex: none; }
@@ -135,7 +159,7 @@ form input[type=file] { display: block; margin-top: 6px; max-width: 100%; }
 .check input { width: 22px; height: 22px; vertical-align: -5px; margin-right: 8px; accent-color: var(--red); }
 
 @media (prefers-reduced-motion: reduce) {
-  #win .swirl, #win .candy, #lolly > svg, #heroArt, #lolly, #win h1, .tile .art { animation: none; }
+  #win .swirl, #win .candy, #lolly > svg, #heroArt, #lolly, #win h1, #next, .tile .art { animation: none; }
   #win .candy { display: none; }
 }
 </style>
@@ -162,11 +186,12 @@ form input[type=file] { display: block; margin-top: 6px; max-width: 100%; }
 
 <section id="win" hidden aria-labelledby="winTitle">
   <h1 id="winTitle">あたり！</h1>
-  <div id="hero"><div id="lolly"><div id="heroArt" class="art"></div></div></div>
+  <div id="hero"><div id="lolly"><div id="heroArt" class="art"></div></div>
+    <button id="next" aria-label="つぎへ"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M18 50h54M50 24l28 26-28 26" fill="none" stroke="#3a2148" stroke-width="25" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 50h54M50 24l28 26-28 26" fill="none" stroke="#fff" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  </div>
   <div id="label">
     <h2 id="winName"></h2>
     <p id="winProfile"></p>
-    <button class="big" id="next">つぎへ</button>
   </div>
 </section>
 
@@ -187,6 +212,19 @@ form input[type=file] { display: block; margin-top: 6px; max-width: 100%; }
     <label class="check"><input type="checkbox" id="onlyMine">追加したどうぶつだけで遊ぶ</label>
     <ul id="list"></ul>
   </div>
+</dialog>
+
+<dialog id="howto" aria-labelledby="howTitle">
+  <div class="head">
+    <h2 id="howTitle">全画面で遊ぶには</h2>
+    <button class="round" aria-label="とじる" onclick="this.closest('dialog').close()">×</button>
+  </div>
+  <ol>
+    <li>Safariの共有ボタン（四角から上向きの矢印）を押す</li>
+    <li>「ホーム画面に追加」を選び、「追加」を押す</li>
+    <li>ホーム画面にできたアイコンから開く</li>
+  </ol>
+  <p>アイコンから開くと、アドレスバーも警告も出ずに遊べます。</p>
 </dialog>
 
 <script src="animals.js"></script>
@@ -243,7 +281,7 @@ const pref = {
 const MIN = 2, MAX = 10;
 let count = 5; // ひらくたびに 5ひきから はじまる
 let onlyMine = pref.get("onlyMine") === "1";
-let shown = [], answer = null, locked = false;
+let shown = [], answer = null, locked = false, wonAt = 0;
 
 // 2人以上いないと遊べないので、足りないときは全員から選ぶ
 const pool = () => onlyMine && mine.length >= MIN ? mine : [...ANIMALS, ...mine];
@@ -284,8 +322,11 @@ function newRound() {
     t.className = "tile"; t.style.setProperty("--i", i);
     t.setAttribute("aria-label", c.name);
     art.className = "art"; putArt(art, c);
-    t.append(art);
-    t.onclick = () => tap(c, t);
+    const name = document.createElement("span");
+    name.className = "name"; name.textContent = c.name;
+    t.append(art, name);
+    t.hit = () => tap(c, t);
+    t.onclick = e => { if (e.detail === 0) t.hit(); }; // キーボード操作用。指とマウスは下の「タッチ」で受ける
     return t;
   }));
   layout();
@@ -299,13 +340,17 @@ function layout() {
     if (size > best.size) best = { size, cols };
   }
   $("grid").style.width = best.size * best.cols + "px";
+  $("grid").style.setProperty("--size", best.size + "px");
   for (const t of $("grid").children) t.style.width = t.style.height = best.size + "px";
 }
 function tap(c, tile) {
   if (locked) return;
   if (c.id !== answer.id) {
-    tile.getAnimations().forEach(a => a.cancel());
-    tile.animate([0, -9, 9, -8, 8, -5, 5, 0].map(x => ({ transform: `translateX(${x}%) rotate(${x / 2}deg)` })), { duration: 480 });
+    // その場でふるえて、さわったどうぶつの名前を2秒ほど見せる
+    const [art, name] = tile.children;
+    [art, name].forEach(el => el.getAnimations().forEach(a => a.cancel()));
+    art.animate([0, -9, 9, -8, 8, -5, 5, 0].map(x => ({ transform: `translateX(${x}%) rotate(${x / 2}deg)` })), { duration: 480 });
+    name.animate([{ opacity: 0 }, { opacity: 1, offset: .06 }, { opacity: 1, offset: .88 }, { opacity: 0 }], { duration: 2200 });
     return;
   }
   locked = true;
@@ -316,6 +361,7 @@ function tap(c, tile) {
   $("winProfile").scrollTop = 0;
   $("game").inert = true;
   $("win").hidden = false;
+  wonAt = performance.now();
   $("next").focus({ preventScroll: true, focusVisible: false });
 }
 function setCount(d) {
@@ -324,7 +370,36 @@ function setCount(d) {
 }
 $("minus").onclick = () => setCount(-1);
 $("plus").onclick = () => setCount(1);
-$("next").onclick = () => { $("win").hidden = true; $("game").inert = false; newRound(); };
+function next() {
+  // あたった直後に、もう片方の手などで画面がすぐ消えてしまうのを防ぐ
+  if ($("win").hidden || performance.now() - wonAt < 700) return;
+  $("win").hidden = true; $("game").inert = false; newRound();
+}
+
+/* ========== タッチ ==========
+   小さな子は指がすべりやすいので、はなすのを待たずに、触れた瞬間に反応する。
+   どうぶつのいない所から指をすべらせたときは、はなした所のどうぶつを選ぶ。 */
+const strays = new Set();
+const tileAt = el => el && el.closest ? el.closest(".tile") : null;
+$("game").addEventListener("pointerdown", e => {
+  if (e.button !== 0 || e.target.closest(".bar button")) return;
+  const t = tileAt(e.target);
+  if (t) t.hit(); else strays.add(e.pointerId);
+});
+addEventListener("pointerup", e => {
+  if (!strays.delete(e.pointerId)) return;
+  const t = tileAt(document.elementFromPoint(e.clientX, e.clientY));
+  if (t) t.hit();
+});
+addEventListener("pointercancel", e => strays.delete(e.pointerId));
+$("next").addEventListener("pointerdown", e => { if (e.button === 0) next(); });
+$("next").onclick = e => { if (e.detail === 0) next(); };
+// iPad の「戻る」スワイプ、画面のゆれ、拡大を止める
+const still = e => { if (e.cancelable) e.preventDefault(); };
+$("game").addEventListener("touchstart", e => { if (!e.target.closest(".bar button")) still(e); }, { passive: false });
+$("game").addEventListener("touchmove", still, { passive: false });
+$("win").addEventListener("touchmove", e => { if (!e.target.closest("#winProfile")) still(e); }, { passive: false });
+document.addEventListener("gesturestart", still);
 new ResizeObserver(layout).observe($("stage"));
 
 /* ========== 全画面モード ========== */
@@ -333,7 +408,17 @@ new ResizeObserver(layout).observe($("stage"));
   const enter = root.requestFullscreen || root.webkitRequestFullscreen;
   const exit = document.exitFullscreen || document.webkitExitFullscreen;
   const isOn = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
-  // 専用ブラウザは最初から全画面。iPhone など対応していない端末では出さない
+  // iPad の Safari は、全画面中に何度もさわると「文字を入力していませんか」という警告を出し、ページからは消せない。
+  // そのため iPad / iPhone では全画面機能を使わず、ホーム画面のアイコンから開く方法を案内する
+  const apple = /iPad|iPhone/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  if (apple) {
+    if (navigator.standalone || matchMedia("(display-mode: standalone)").matches) return;
+    btn.querySelector("path").setAttribute("d", "M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6");
+    btn.onclick = () => $("howto").showModal();
+    btn.hidden = false;
+    return;
+  }
+  // 専用ブラウザは最初から全画面。対応していない端末では出さない
   if (!enter || !exit || (window.chrome && chrome.webview)) return;
   const draw = () => {
     btn.setAttribute("aria-label", isOn() ? "全画面をやめる" : "全画面にする");
