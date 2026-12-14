@@ -30,6 +30,7 @@
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
+html { background: var(--paper); }
 body {
   font-family: var(--body); font-weight: 700; color: var(--ink);
   background: var(--paper); overflow: hidden;
@@ -67,7 +68,15 @@ button { cursor: pointer; }
   font: 400 1.5rem/1 var(--display); display: grid; place-items: center; padding: 0; flex: none;
 }
 .round:disabled { opacity: .3; cursor: default; }
+.tools { display: flex; align-items: center; gap: 12px; }
 .text-btn { white-space: nowrap; flex: none; border: 0; background: none; padding: 12px 4px; min-height: 48px; text-decoration: underline; text-underline-offset: 4px; }
+
+@media (max-width: 420px) {
+  .bar, .tools { gap: 4px; }
+  .stepper { gap: 0; }
+  .stepper output { font-size: 1.2rem; }
+  .text-btn { font-size: .85rem; }
+}
 
 /* ---- あたり画面 ---- */
 #win { position: fixed; inset: 0; overflow: hidden; background: var(--pink); display: flex; flex-direction: column; align-items: center; }
@@ -142,7 +151,12 @@ form input[type=file] { display: block; margin-top: 6px; max-width: 100%; }
       <output id="count"></output>
       <button class="round" id="plus" aria-label="ふやす">＋</button>
     </div>
-    <button class="text-btn" id="openSettings">どうぶつ追加</button>
+    <div class="tools">
+      <button class="text-btn" id="openSettings">どうぶつ追加</button>
+      <button class="round" id="full" aria-label="全画面にする" hidden>
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path/></svg>
+      </button>
+    </div>
   </div>
 </main>
 
@@ -312,6 +326,27 @@ $("minus").onclick = () => setCount(-1);
 $("plus").onclick = () => setCount(1);
 $("next").onclick = () => { $("win").hidden = true; $("game").inert = false; newRound(); };
 new ResizeObserver(layout).observe($("stage"));
+
+/* ========== 全画面モード ========== */
+(function fullscreen() {
+  const root = document.documentElement, btn = $("full");
+  const enter = root.requestFullscreen || root.webkitRequestFullscreen;
+  const exit = document.exitFullscreen || document.webkitExitFullscreen;
+  const isOn = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  // 専用ブラウザは最初から全画面。iPhone など対応していない端末では出さない
+  if (!enter || !exit || (window.chrome && chrome.webview)) return;
+  const draw = () => {
+    btn.setAttribute("aria-label", isOn() ? "全画面をやめる" : "全画面にする");
+    btn.querySelector("path").setAttribute("d", isOn() ? "M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6" : "M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6");
+  };
+  btn.onclick = async () => {
+    try { await (isOn() ? exit.call(document) : enter.call(root, { navigationUI: "hide" })); } catch {}
+  };
+  document.addEventListener("fullscreenchange", draw);
+  document.addEventListener("webkitfullscreenchange", draw);
+  draw();
+  btn.hidden = false;
+})();
 
 /* ========== キャンディのもよう ========== */
 function swirlPaths(arms, R, twist, colors) {
