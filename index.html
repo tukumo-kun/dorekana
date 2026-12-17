@@ -613,7 +613,7 @@ function ask() {
   line = { list, i: 0, due: performance.now() + (cfg.ask ? 0 : cfg.wait * 1000) };
   pump();
   // 次に使う音声を先に読みこんでおく
-  for (const w of [...list, words(answer, 4), words(answer, 6), ...shown.map(c => words(c, 5)), { file: VOICE_PACK.clap }]) if (w.file) clip(w.file).catch(() => {});
+  for (const w of [...list, words(answer, 4), words(answer, 6), ...shown.map(c => words(c, 5)), { file: VOICE_PACK.clap }, { file: VOICE_PACK.bell }]) if (w.file) clip(w.file).catch(() => {});
 }
 /* 問いかけ・ヒントと、はずれの声の順番
    - 問いかけやヒントを話している間は、はずれの声は出さない（さわった動物の名前は画面に出る）
@@ -694,11 +694,12 @@ async function clockSay(html, voices) {
   clockBusy = true; clearTimeout(saysTimer);
   $("clockSays").innerHTML = html; $("clockSays").hidden = false;
   let done = true;
-  if (!silent() && cfg.time && voices) { side = "clock"; wrongId = null; done = await speakAll(voices.map(file => ({ file }))); }
+  const talk = !silent() && cfg.time && voices;
+  if (talk) { side = "clock"; wrongId = null; done = await speakAll(voices.map(file => ({ file }))); }
   if (me !== clockTurn) return;
   clockBusy = false;
   saysTimer = setTimeout(() => { $("clockSays").hidden = true; }, done ? 2500 : 1200);
-  if (done && side === "clock") resume(); // 問いかけやヒントの続きにもどる
+  if (done && (talk ? side === "clock" : !side)) resume(); // 問いかけやヒントの続きにもどる
 }
 function tellTime() {
   const left = Math.ceil((deadline - Date.now()) / 1000);
@@ -712,7 +713,14 @@ setInterval(() => {
   if (!started || timeUp || Date.now() < deadline) return;
   timeUp = true;
   $("clock").classList.add("ring");
-  if (!locked) { clockBusy = false; lastCall(); } // あたり画面のときは、そのまま「つぎへ」で終わる
+  // 「りんりん！」とベルを鳴らす。声と重なってもいいように、拍手と同じ別の再生口を使う
+  if (!silent() && VOICE_PACK.bell) clip(VOICE_PACK.bell).then(url => { clapper.src = url; return clapper.play(); }).catch(() => {});
+  if (!locked) { // あたり画面のときは、そのまま「つぎへ」で終わる
+    clockBusy = false; clearTimeout(hintTimer); stopVoice();
+    if (line) line.pending = false;
+    side = "clock"; // ベルが鳴っている間は、ほかの声を待たせる
+    setTimeout(() => { if (side === "clock") side = null; if (!locked) lastCall(); }, 1700);
+  }
 }, 250);
 $("clock").addEventListener("pointerdown", e => { if (e.button === 0) tellTime(); });
 $("clock").onclick = e => { if (e.detail === 0) tellTime(); };
