@@ -1047,7 +1047,8 @@ if ("serviceWorker" in navigator && location.protocol === "https:" && !(window.c
       try {
         await navigator.serviceWorker.register("sw.js");
         await navigator.serviceWorker.ready;
-        await Promise.all([saveVoices(), saveFonts()]);
+        // 通信が止まったまま待ち続けないよう、1回40秒で区切ってやりなおす
+        await Promise.race([Promise.all([saveVoices(), saveFonts()]), new Promise((_, ng) => setTimeout(ng, 40000, new Error("timeout")))]);
         $("ready").textContent = "ネットがなくても遊べます";
         if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
         return;
