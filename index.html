@@ -100,6 +100,8 @@ button { cursor: pointer; }
 #start > * { flex: none; }
 #start .art { flex: 0 1 min(52vmin, 440px); min-height: 0; width: min(52vmin, 440px); }
 #ready:empty { display: none; }
+#startLog { position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: max(4px, env(safe-area-inset-bottom)); font-size: .85rem; }
+#logs { z-index: 20; }
 #start .big { font-size: clamp(1.7rem, 6vmin, 3rem); padding: .75em 1.8em; }
 #start p { margin: 0; font-size: .85rem; }
 
@@ -241,6 +243,17 @@ dialog > .row { border-top: 0; font-size: 1.15rem; }
 #soundParts:disabled { opacity: .4; }
 #soundParts { border: 0; margin: 0; padding: 0; min-width: 0; }
 #sound .credit { margin: 14px 0 0; font-size: .85rem; }
+#logs label { display: block; }
+#logs input[type=text] { display: block; width: 100%; margin-top: 5px; padding: 11px 13px; border: 2px solid var(--ink); border-radius: 12px; font-size: 1rem; }
+#logSum { margin: 14px 0 0; line-height: 1.6; }
+.logBtns { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
+.logBtns .big { font-size: 1.05rem; padding: 12px 24px; margin: 0; }
+#logWrap { margin-top: 14px; max-height: 42dvh; overflow: auto; border: 2px solid #eee3f2; border-radius: 12px; }
+#logTable { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+#logTable th, #logTable td { padding: 7px 8px; text-align: left; white-space: nowrap; border-bottom: 1px solid #eee3f2; }
+#logTable th { position: sticky; top: 0; background: #fff6dc; }
+#logTable td:nth-child(n+3) { text-align: right; } #logTable td:last-child { text-align: left; }
+#logs .note { margin: 10px 0 0; font-size: .85rem; line-height: 1.6; }
 .check input { width: 22px; height: 22px; vertical-align: -5px; margin-right: 8px; accent-color: var(--red); }
 
 @media (prefers-reduced-motion: reduce) {
@@ -265,6 +278,7 @@ dialog > .row { border-top: 0; font-size: 1.15rem; }
   <button class="big" id="begin">はじめる</button>
   <p id="ready" role="status"></p>
   <p>音声: VOICEVOX:ずんだもん / VOICEVOX:東北ずん子</p>
+  <button class="text-btn" id="startLog">プレイ記録を見る</button>
 </section>
 
 <main id="game" inert>
@@ -278,6 +292,7 @@ dialog > .row { border-top: 0; font-size: 1.15rem; }
       <button class="round" id="plus" aria-label="ふやす">＋</button>
     </div>
     <div class="tools">
+      <button class="text-btn" id="openLog">きろく</button>
       <button class="text-btn" id="openSettings">どうぶつ追加</button>
       <button class="round" id="full" aria-label="全画面にする" hidden>
         <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path/></svg>
@@ -366,6 +381,21 @@ dialog > .row { border-top: 0; font-size: 1.15rem; }
     <label class="row">お姉さんの説明を自動で読む<input type="checkbox" role="switch" data-set="auto"></label>
   </fieldset>
   <p class="credit">音声: VOICEVOX:ずんだもん / VOICEVOX:東北ずん子</p>
+</dialog>
+
+<dialog id="logs" aria-labelledby="logTitle">
+  <div class="head">
+    <h2 id="logTitle">プレイ記録</h2>
+    <button class="round" aria-label="とじる" onclick="this.closest('dialog').close()">×</button>
+  </div>
+  <label>この端末の名前<input type="text" id="deviceName" maxlength="20"></label>
+  <p id="logSum"></p>
+  <div class="logBtns">
+    <button class="big" id="logCsv">CSVで保存</button>
+    <button class="text-btn" id="logClear">記録を消す</button>
+  </div>
+  <div id="logWrap"><table id="logTable"><thead><tr><th>日時</th><th>お題</th><th>数</th><th>はずれ</th><th>秒</th><th>ヒント</th><th>説明</th></tr></thead><tbody></tbody></table></div>
+  <p class="note">記録はこの端末の中だけに保存されます。「端末の名前」は、これから記録する分に使われます。新しい順に100件まで表示します（保存は5000件まで）。</p>
 </dialog>
 
 <dialog id="howto" aria-labelledby="howTitle">
@@ -485,6 +515,7 @@ function newRound() {
     return t;
   }));
   layout();
+  play = { at: new Date(), started: performance.now(), misses: 0, hints: 0 };
   ask();
 }
 // 人数と画面の形にあわせて、いちばん大きく見える並べ方をえらぶ
@@ -508,10 +539,12 @@ function tap(c, tile) {
     art.animate([0, -9, 9, -8, 8, -5, 5, 0].map(x => ({ transform: `translateX(${x}%) rotate(${x / 2}deg)` })), { duration: 480 });
     name.animate([{ opacity: 0 }, { opacity: 1, offset: .06 }, { opacity: 1, offset: .88 }, { opacity: 0 }], { duration: 2200 });
     sayWrong(c);
+    play.misses++;
     return;
   }
   locked = true;
   hush();
+  logWin();
   putArt($("heroArt"), c);
   $("winName").textContent = c.name;
   $("winName").insertAdjacentHTML("beforeend", SPEAKER);
@@ -534,10 +567,37 @@ function next() {
   // あたった直後に、もう片方の手などで画面がすぐ消えてしまうのを防ぐ
   if ($("win").hidden || performance.now() - wonAt < 700) return;
   hush();
+  saveLog();
   $("win").hidden = true;
   if (timeUp) { finish(); return; } // おやくそくの時間がすぎていたら、おしまい
   $("game").inert = false; newRound();
 }
+
+/* ========== プレイ記録（この端末の中だけに保存） ==========
+   1問ごとに: 端末, 日時, お題, 出した数, はずれタップ数, 正解までの秒数, 聞いたヒントの数, 説明を聞いたか */
+const LOG_KEY = "log", LOG_MAX = 5000;
+let play = null, pending = null;
+function guessDevice() {
+  const ua = navigator.userAgent;
+  const kind = /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? "iPad" : /iPhone/.test(ua) ? "iPhone"
+    : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Macintosh/.test(ua) ? "Mac" : "その他";
+  return kind + (window.chrome && chrome.webview ? "（専用ブラウザ）" : "");
+}
+const device = () => pref.get("device") || guessDevice();
+function readLog() { try { return JSON.parse(pref.get(LOG_KEY) || "[]"); } catch { return []; } }
+function logWin() {
+  pending = { device: device(), at: play.at.toISOString(), answer: answer.name, shown: shown.length,
+    misses: play.misses, secs: Math.round((performance.now() - play.started) / 100) / 10, hints: play.hints, explain: "なし" };
+}
+function heard(how) { if (pending && pending.explain === "なし") pending.explain = how; }
+function saveLog() { // あたり画面を出るとき（つぎへ・アプリを閉じる）に保存する
+  if (!pending) return;
+  const rows = readLog();
+  rows.push(pending); pending = null;
+  pref.set(LOG_KEY, JSON.stringify(rows.slice(-LOG_MAX)));
+}
+addEventListener("pagehide", saveLog);
+document.addEventListener("visibilitychange", () => { if (document.hidden) saveLog(); });
 
 /* ========== 音声 ==========
    「〇〇はどれかな？」のあと、しばらく答えが出ないと、ヒントを1つずつしゃべる。
@@ -607,7 +667,7 @@ function ask() {
   const q = words(answer, 0, answer.name + "は、どれかな？"), list = [];
   if (cfg.ask) list.push(q);
   if (cfg.hint && q.file) {
-    list.push(...[1, 2, 3].map(k => words(answer, k)));
+    list.push(...[1, 2, 3].map(k => ({ ...words(answer, k), hint: true })));
     if (cfg.ask) list.push(q); // 最後にもう一度問いかけて、おわり
   }
   line = { list, i: 0, due: performance.now() + (cfg.ask ? 0 : cfg.wait * 1000) };
@@ -636,6 +696,7 @@ async function playLine() {
   l.busy = true; l.pending = false;
   const ok = await speak(l.list[l.i]);
   l.busy = false;
+  if (ok && l.list[l.i].hint) play.hints++;
   if (!ok || l !== line) return; // 時計を押されたときなどは、終わってから同じものを話しなおす
   l.i++; l.due = performance.now() + cfg.wait * 1000; pump();
 }
@@ -658,7 +719,7 @@ async function celebrate() {
   if (silent()) return;
   if (cfg.clap) clip(VOICE_PACK.clap).then(url => { if (locked && !$("win").hidden) { clapper.src = url; return clapper.play(); } }).catch(() => {});
   if (cfg.right && !await speak(words(answer, 4, `あたり！${answer.name}！`))) return;
-  if (cfg.auto && !$("win").hidden) explain();
+  if (cfg.auto && !$("win").hidden) { heard("自動"); explain(); }
 }
 async function explain() {
   if (silent() || $("win").classList.contains("talking")) return;
@@ -668,7 +729,7 @@ async function explain() {
   await done;
   $("win").classList.remove("talking");
 }
-const tapGuide = () => { if (performance.now() - wonAt >= 700) explain(); };
+const tapGuide = () => { if (performance.now() - wonAt >= 700) { heard("タップ"); explain(); } };
 $("guide").addEventListener("pointerdown", e => { if (e.button === 0) tapGuide(); });
 $("guide").onclick = e => { if (e.detail === 0) tapGuide(); };
 
@@ -863,6 +924,55 @@ function swirlPaths(arms, R, twist, colors) {
   $("lolly").insertAdjacentHTML("afterbegin",
     `<svg viewBox="-104 -104 208 208" aria-hidden="true"><circle r="101" fill="${INK}"/>${swirlPaths(12, 95, 1.7, ["#fff", "#ffd3e4"])}<circle r="87" fill="none" stroke="#e8153f" stroke-width="14" stroke-dasharray="22.78 22.78"/></svg>`);
 })();
+
+/* ========== プレイ記録の画面 ========== */
+const two = n => String(n).padStart(2, "0");
+const when = iso => { const d = new Date(iso); return `${d.getFullYear()}/${two(d.getMonth() + 1)}/${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`; };
+function drawLog() {
+  const rows = readLog(), today = when(new Date().toISOString()).slice(0, 10), t = rows.filter(r => when(r.at).startsWith(today));
+  const avg = (a, k) => a.length ? (a.reduce((s, r) => s + r[k], 0) / a.length).toFixed(1) : "-";
+  $("logSum").textContent = rows.length
+    ? `きょう ${t.length}問（はずれ 平均${avg(t, "misses")}回、${avg(t, "secs")}秒）／ ぜんぶで ${rows.length}問`
+    : "まだ記録がありません。";
+  $("logTable").tBodies[0].replaceChildren(...rows.slice(-100).reverse().map(r => {
+    const tr = document.createElement("tr");
+    for (const v of [when(r.at).slice(5), r.answer, r.shown, r.misses, r.secs, r.hints, r.explain]) tr.insertCell().textContent = v;
+    return tr;
+  }));
+  $("logTable").hidden = !rows.length;
+}
+$("openLog").onclick = $("startLog").onclick = () => { hush(); $("deviceName").value = device(); drawLog(); $("logs").showModal(); };
+$("logs").addEventListener("close", ask);
+$("deviceName").onchange = e => {
+  const v = e.target.value.trim();
+  v && v !== guessDevice() ? pref.set("device", v) : (pref.set("device", ""), e.target.value = guessDevice());
+};
+$("logCsv").onclick = async () => {
+  const head = ["端末", "日時", "お題", "出した数", "はずれタップ数", "正解までの秒数", "聞いたヒントの数", "説明を聞いたか"];
+  const q = v => /[",\n]/.test(v = String(v)) ? `"${v.replace(/"/g, '""')}"` : v;
+  const lines = [head, ...readLog().map(r => [r.device, when(r.at), r.answer, r.shown, r.misses, r.secs, r.hints, r.explain])].map(a => a.map(q).join(","));
+  const d = new Date(), name = `dorekana-log-${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}.csv`;
+  const file = new File(["\ufeff" + lines.join("\r\n") + "\r\n"], name, { type: "text/csv" }); // 先頭の印で、Excel でも文字化けしない
+  // 専用ブラウザは、アプリがパソコンの「ダウンロード」フォルダに保存する
+  if (window.chrome && chrome.webview) {
+    chrome.webview.postMessage("csv:" + name + "\n" + await file.text());
+    return;
+  }
+  // iPad は共有メニュー（ファイルに保存・AirDrop など）、パソコンはダウンロード
+  if (navigator.canShare && navigator.canShare({ files: [file] }) && /iPad|iPhone|Android/.test(guessDevice())) {
+    try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === "AbortError") return; }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(file); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+};
+if (window.chrome && chrome.webview) chrome.webview.addEventListener("message", e => {
+  if (typeof e.data === "string" && e.data.startsWith("save")) $("logSum").textContent = e.data.startsWith("saved:") ? "保存しました: " + e.data.slice(6) : "保存できませんでした。";
+});
+$("logClear").onclick = () => {
+  if (!readLog().length || !confirm("この端末のプレイ記録をすべて消しますか？元にはもどせません。")) return;
+  pref.set(LOG_KEY, "[]"); drawLog();
+};
 
 /* ========== せってい ========== */
 function renderList() {
