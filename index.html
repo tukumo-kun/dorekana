@@ -546,7 +546,7 @@ const SPEAKER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 const cfg = { voice: pref.get("voice") !== "0", ask: true, hint: true, wait: 10, wrong: true, right: true, clap: true, time: true, auto: false };
 try { Object.assign(cfg, JSON.parse(pref.get("sound") || "{}")); } catch {}
 const player = new Audio(), clapper = new Audio(), clips = new Map();
-let started = false, turn = 0, hintTimer = 0, cut = null, line = null, wrongId = null;
+let started = false, turn = 0, hintTimer = 0, cut = null, line = null, side = null, wrongId = null;
 
 // まとめて保存した音声があればそれを使い、なければ1つずつ読みこむ
 let voicePack = (async () => {
@@ -572,7 +572,7 @@ const silent = () => !cfg.voice || !started || document.hidden || !!document.que
 const words = (c, k, text) => ({ file: c.art && window.VOICES && VOICES[c.name] ? VOICES[c.name][k] : null, text });
 
 function stopVoice() {
-  turn++; wrongId = null; player.onended = null; player.pause();
+  turn++; player.onended = null; player.pause();
   if (window.speechSynthesis) speechSynthesis.cancel();
   if (cut) { const f = cut; cut = null; f(false); }
 }
@@ -598,7 +598,7 @@ function speak({ file, text }) {
     }).catch(end);
   });
 }
-function hush() { line = null; clearTimeout(hintTimer); clapper.pause(); stopVoice(); }
+function hush() { line = null; side = wrongId = null; clearTimeout(hintTimer); clapper.pause(); stopVoice(); }
 
 function ask() {
   if (!started) return; // 「はじめる」で音の準備をしている間は、じゃましない
@@ -611,25 +611,48 @@ function ask() {
     if (cfg.ask) list.push(q); // 最後にもう一度問いかけて、おわり
   }
   line = { list, i: 0, due: performance.now() + (cfg.ask ? 0 : cfg.wait * 1000) };
-  pump(0);
+  pump();
   // 次に使う音声を先に読みこんでおく
   for (const w of [...list, words(answer, 4), words(answer, 6), ...shown.map(c => words(c, 5)), { file: VOICE_PACK.clap }]) if (w.file) clip(w.file).catch(() => {});
 }
-function pump(least) {
+/* 問いかけ・ヒントと、はずれの声の順番
+   - 問いかけやヒントを話している間は、はずれの声は出さない（さわった動物の名前は画面に出る）
+   - ヒントの時計は、はずれをさわっても止まらない。はずれの声の最中にヒントの時間が来たら、
+     はずれの声が終わってからヒントを話す。その間に別のはずれをさわったら、その声は出さずにヒントを話す
+   - 同じ動物を連打しても、声が終わるまでは言いなおさない。違う動物なら、その動物の声に切りかえる */
+function pump() {
   clearTimeout(hintTimer);
   const l = line;
   if (!l || l.i >= l.list.length) return;
-  hintTimer = setTimeout(async () => {
-    if (!await speak(l.list[l.i]) || l !== line) return;
-    l.i++; l.due = performance.now() + cfg.wait * 1000; pump(0);
-  }, Math.max(least, l.due - performance.now()));
+  hintTimer = setTimeout(() => {
+    if (side) l.pending = true; // はずれの声や時計の声が終わるのを待つ
+    else playLine();
+  }, Math.max(0, l.due - performance.now()));
+}
+async function playLine() {
+  clearTimeout(hintTimer);
+  const l = line;
+  if (!l || l.busy || l.i >= l.list.length) return;
+  l.busy = true; l.pending = false;
+  const ok = await speak(l.list[l.i]);
+  l.busy = false;
+  if (!ok || l !== line) return; // 時計を押されたときなどは、終わってから同じものを話しなおす
+  l.i++; l.due = performance.now() + cfg.wait * 1000; pump();
+}
+// はずれの声や時計の声が終わったら、待っていたヒントなどに戻る
+function resume() {
+  side = wrongId = null;
+  const l = line;
+  if (!l || l.busy || l.i >= l.list.length) return;
+  if (l.pending || l.due <= performance.now()) { clearTimeout(hintTimer); hintTimer = setTimeout(playLine, 600); }
+  else pump();
 }
 async function sayWrong(c) {
-  if (silent() || !cfg.wrong || wrongId === c.id) return; // 同じ動物の連打では、言いなおさない
-  clearTimeout(hintTimer);
-  const done = speak(words(c, 5, `それは、${c.name}だよ`));
-  wrongId = c.id;
-  if (await done) { wrongId = null; pump(1500); } // 少し待って、問いかけやヒントの続きにもどる
+  if (silent() || !cfg.wrong || (line && line.busy) || side === "clock") return;
+  if (side === "wrong" && wrongId === c.id) return; // 同じ動物の連打では、言いなおさない
+  if (side === "wrong" && line && line.pending) { side = wrongId = null; playLine(); return; } // ヒントを先に
+  side = "wrong"; wrongId = c.id;
+  if (await speak(words(c, 5, `それは、${c.name}だよ`))) resume();
 }
 async function celebrate() {
   if (silent()) return;
@@ -668,14 +691,14 @@ async function speakAll(list) {
 async function clockSay(html, voices) {
   if (clockBusy) return;
   const me = ++clockTurn;
-  clockBusy = true; clearTimeout(saysTimer); clearTimeout(hintTimer);
+  clockBusy = true; clearTimeout(saysTimer);
   $("clockSays").innerHTML = html; $("clockSays").hidden = false;
   let done = true;
-  if (!silent() && cfg.time && voices) done = await speakAll(voices.map(file => ({ file })));
+  if (!silent() && cfg.time && voices) { side = "clock"; wrongId = null; done = await speakAll(voices.map(file => ({ file }))); }
   if (me !== clockTurn) return;
   clockBusy = false;
   saysTimer = setTimeout(() => { $("clockSays").hidden = true; }, done ? 2500 : 1200);
-  if (done) pump(1500); // 問いかけやヒントの続きにもどる
+  if (done && side === "clock") resume(); // 問いかけやヒントの続きにもどる
 }
 function tellTime() {
   const left = Math.ceil((deadline - Date.now()) / 1000);
