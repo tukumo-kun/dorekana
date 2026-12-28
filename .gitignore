@@ -3,6 +3,7 @@
 !.gitignore
 !.nojekyll
 !index.html
+!doubutsu.html
 !animals.js
 !sw.js
 !manifest.webmanifest
@@ -12,3 +13,10 @@
 !voice/
 !voice/*.mp3
 !voice/*.bin
+!tabemono/
+!tabemono/index.html
+!tabemono/foods.js
+!tabemono/voice.js
+!tabemono/voice/
+!tabemono/voice/*.mp3
+!tabemono/voice/*.bin
