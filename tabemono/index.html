@@ -634,7 +634,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveL
 /* ========== 音声 ==========
    「〇〇はどれかな？」のあと、しばらく答えが出ないと、ヒントを1つずつしゃべる。
    VOICES.food[名前] = { q 問いかけ, look 見た目, feat 特徴, seek 「〇〇をさがしてみてね」, win あたり, wrong はずれ, desc 説明 }
-   VOICES.attr[性質] = { q 問いかけ, is 「赤い色だよ」 }   VOICES.num[数] = { q, count 数え方, win, wrong, desc } */
+   VOICES.attr[性質] = { q 問いかけ, is 「赤い色だよ」, seek 「赤い色を、さがしてみよう」 }   VOICES.num[数] = { q, count 数え方, win, wrong, desc } */
 const SPEAKER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500V5.500L7.500 9.500z" fill="currentColor"/><path d="M15.500 9a4 4 0 0 1 0 6M18.500 6a8 8 0 0 1 0 12"/></svg>';
 const cfg = { voice: pref.get("voice") !== "0", ask: true, hint: true, wait: 10, wrong: true, right: true, clap: true, time: true, auto: false };
 try { Object.assign(cfg, JSON.parse(pref.get("sound") || "{}")); } catch {}
@@ -675,13 +675,21 @@ function hints() { // 少しずつ答えに近づくように、モードごと�
   if (quiz.mode === "look") return [...kindVoice(answer), v.feat, v.seek];
   return [v.look, v.feat, v.seek];
 }
-function wrongVoice(c) { // 「それは、バナナだよ」のあとに「黄色だよ」など、問題とくらべられる性質を言う
-  const list = [voiceOf(c).wrong], set = quiz.set;
-  if (set) {
-    const k = [c.color, c.shape, ...c.cats, ...c.tastes].find(x => x && set[x]);
-    if (k) list.push(V.attr[k].is);
+// 「それは、じゃがいもだよ」のあとに、問題とくらべられる分類を言う（丸い形だよ、など）。
+// 言い切れないものは「三角の形を、さがしてみよう」と、探しているものを言う
+function wrongVoice(c) {
+  const list = [voiceOf(c).wrong], set = quiz.set, at = V.attr[quiz.key];
+  if (!set) return list;
+  if (set === CATS) return [...list, ...(kindVoice(c).length ? kindVoice(c) : [at.seek])];
+  let own = [c.color, c.shape, ...c.say];
+  if (set === TASTES) { // 味を聞いているときは味、温度を聞いているときは温度だけをくらべる
+    const pair = ["あまい", "すっぱい"].includes(quiz.key) ? ["あまい", "すっぱい"] : ["つめたい", "あったかい"];
+    own = pair.filter(x => c.tastes.includes(x));
+    if (!own.length && pair[0] === "つめたい") own = pair.filter(x => c.say.includes(x));
+    if (own.length > 1) own = [];
   }
-  return list;
+  const k = own.find(x => x && x !== quiz.key && set[x]);
+  return [...list, k ? V.attr[k].is : at.seek];
 }
 
 function stopVoice() {
